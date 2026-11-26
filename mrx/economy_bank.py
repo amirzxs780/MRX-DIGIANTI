@@ -217,6 +217,11 @@ def pending_interest(chat_id: int, uid: int) -> int:
     rate *= interest_multiplier(chat_id)  # فاز ۱۲ V18 — Override دستیِ ادمین (پیش‌فرض ۱.۰، یعنی بدونِ تغییر)
     try:
         import economy_events
+        rate *= economy_events.interest_rate_event_multiplier(chat_id)  # فاز ۱۹ V18 — رویدادِ موقتِ افزایشِ نرخِ بهره
+    except Exception:
+        pass
+    try:
+        import economy_events
         rate *= economy_events.bank_interest_multiplier(chat_id)
     except Exception as e:
         logger.warning(f"اعمال ضریب رویداد سود بانکی ناموفق بود: {e}")

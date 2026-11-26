@@ -130,6 +130,18 @@ def hourly_revenue(chat_id: int, b: dict) -> float:
             revenue *= economy_events.tourism_multiplier(chat_id)  # فاز ۱۳ V18 — رونقِ گردشگری
     except Exception:
         pass
+    try:
+        if b["type"] in getattr(config, "INFRASTRUCTURE_INDUSTRIAL_BONUS_TYPES", ()):
+            import economy_infrastructure
+            revenue *= economy_infrastructure.industrial_bonus_multiplier(chat_id)  # فاز ۱۸ V18
+    except Exception:
+        pass
+    try:
+        if b["type"] in getattr(config, "BUSINESS_TECH_TYPES", ("itcompany",)):
+            import economy_events
+            revenue *= economy_events.tech_growth_multiplier(chat_id)  # فاز ۱۹ V18 — رشدِ صنعتِ فناوری
+    except Exception:
+        pass
     revenue *= b.get("branches", 1)  # فاز ۱۰ V18 — هر شعبه، ظرفیتِ تولید رو به همون نسبت چند برابر می‌کنه
     return revenue
 

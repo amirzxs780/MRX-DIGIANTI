@@ -627,6 +627,43 @@ async def set_interest_rate_command(update: Update, context: ContextTypes.DEFAUL
     await host.save_state()
 
 
+async def freeze_market_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """توقف بازار / /freezemarket — فقط معاملاتِ economy_market رو می‌بنده
+    (برخلافِ freeze_economy_command که کلِ اقتصاد رو متوقف می‌کنه)؛ بانک،
+    شغل، کسب‌وکار و بقیه‌ی اقتصاد عادی کار می‌کنن. فازِ۱۹ V18 (تکمیلِ بخشِ۱۶:
+    «مدیریتِ بازار»)."""
+    host = _host()
+    chat, message = update.effective_chat, update.effective_message
+    if not chat or chat.type not in ("group", "supergroup"):
+        await message.reply_text("این دستور فقط توی گروه کار می‌کنه.")
+        return
+    if not host.has_permission(update.effective_user.id, "manage_economy"):
+        await message.reply_text("⛔ این دستور فقط برای ادمین‌های اقتصاده.")
+        return
+    import economy_market
+    economy_market.set_frozen(chat.id, True)
+    _audit(chat.id, update.effective_user.id, "FREEZE_MARKET")
+    await message.reply_text("🧊 معاملاتِ بازار متوقف شد. برایِ رفع: «فعال‌سازی بازار»")
+    await host.save_state()
+
+
+async def unfreeze_market_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """فعال‌سازی بازار / /unfreezemarket"""
+    host = _host()
+    chat, message = update.effective_chat, update.effective_message
+    if not chat or chat.type not in ("group", "supergroup"):
+        await message.reply_text("این دستور فقط توی گروه کار می‌کنه.")
+        return
+    if not host.has_permission(update.effective_user.id, "manage_economy"):
+        await message.reply_text("⛔ این دستور فقط برای ادمین‌های اقتصاده.")
+        return
+    import economy_market
+    economy_market.set_frozen(chat.id, False)
+    _audit(chat.id, update.effective_user.id, "UNFREEZE_MARKET")
+    await message.reply_text("✅ معاملاتِ بازار دوباره فعال شد.")
+    await host.save_state()
+
+
 async def set_credit_rule_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """تنظیم حداقل اعتبار وام [عدد] / /setcreditmin <score> — مدیریتِ قوانینِ اعتباری."""
     host = _host()

@@ -164,6 +164,18 @@ def tourism_multiplier(chat_id: int) -> float:
     return _multiplier_for(chat_id, "tourism_multiplier")
 
 
+def tech_growth_multiplier(chat_id: int) -> float:
+    """فاز ۱۹ V18 — درآمدِ کسب‌وکارهایِ فناوری‌محور (شرکتِ IT) رو تحتِ تأثیر
+    قرار می‌ده (رشدِ صنعتِ فناوری)."""
+    return _multiplier_for(chat_id, "tech_growth_multiplier")
+
+
+def interest_rate_event_multiplier(chat_id: int) -> float:
+    """فاز ۱۹ V18 — یه ضریبِ *موقتِ* اضافه روی سودِ بانکی، مستقل از
+    Overrideِ دستیِ دائمیِ ادمین (economy_bank.interest_multiplier، فازِ۱۲)."""
+    return _multiplier_for(chat_id, "interest_rate_event_multiplier")
+
+
 # ---------------------------------------------------------------------------
 # 📋 نمایش / Admin
 # ---------------------------------------------------------------------------

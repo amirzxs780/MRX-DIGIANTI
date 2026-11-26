@@ -2298,10 +2298,15 @@ ECONOMY_EVENTS = {
     "commodity_price_drop": {"label": "📉 کاهش قیمت کالاها",      "effect": "commodity_price_multiplier",  "value": 0.8,  "duration_minutes": 60},
     "raw_material_shortage": {"label": "🪨 کمبود مواد اولیه",    "effect": "commodity_price_multiplier",  "value": 1.3,  "duration_minutes": 60},
     "cheap_transport":      {"label": "🚚 کاهش هزینه حمل‌ونقل",   "effect": "fuel_cost_multiplier",        "value": 0.7,  "duration_minutes": 60},
+    # فاز ۱۹ V18 — آخرین دو موردِ باقی‌مانده‌ی لیستِ بخشِ۱۴
+    "tech_industry_growth": {"label": "💻 رشد صنعت فناوری",      "effect": "tech_growth_multiplier",      "value": 1.4,  "duration_minutes": 90},
+    "interest_rate_hike":   {"label": "📈 افزایش نرخ بهره",       "effect": "interest_rate_event_multiplier", "value": 1.5, "duration_minutes": 60},
 }
 
 # کسب‌وکارهایی که رویدادِ «رونق گردشگری» درآمدشون رو تحتِ تأثیر قرار می‌ده
 BUSINESS_TOURISM_TYPES = ("hotel", "entertainment_center")
+# کسب‌وکارهایی که رویدادِ «رشد صنعت فناوری» درآمدشون رو تحتِ تأثیر قرار می‌ده
+BUSINESS_TECH_TYPES = ("itcompany",)
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 🛒 SHOP 2.0 — فاز ۹ (Module 25)
@@ -2575,8 +2580,21 @@ INFRASTRUCTURE_TYPES = {
     "hospital":     {"name": "🏥 بیمارستان",         "base_cost": 25000, "cost_growth": 0.6, "quality_weight": 1.3},
     "school":       {"name": "🏫 مدرسه",             "base_cost": 15000, "cost_growth": 0.5, "quality_weight": 1.0},
     "water_system": {"name": "🚰 سیستمِ آب‌رسانی",    "base_cost": 10000, "cost_growth": 0.5, "quality_weight": 0.9},
+    # فاز ۱۸ V18 (تکمیلِ بخشِ۷) — بقیه‌ی زیرساخت‌هایِ خواسته‌شده
+    "electric_grid":      {"name": "🔌 شبکه‌ی برق",       "base_cost": 18000, "cost_growth": 0.55, "quality_weight": 1.1},
+    "university":          {"name": "🎓 دانشگاه",          "base_cost": 35000, "cost_growth": 0.6,  "quality_weight": 1.4},
+    "commercial_center":   {"name": "🏬 مرکز تجاری",       "base_cost": 28000, "cost_growth": 0.55, "quality_weight": 1.1},
+    "industrial_zone":     {"name": "🏭 منطقه‌ی صنعتی",    "base_cost": 30000, "cost_growth": 0.6,  "quality_weight": 1.2},
+    "residential_zone":    {"name": "🏘 منطقه‌ی مسکونی",   "base_cost": 22000, "cost_growth": 0.5,  "quality_weight": 1.0},
+    "tourism_zone":        {"name": "🏖 منطقه‌ی گردشگری",  "base_cost": 26000, "cost_growth": 0.55, "quality_weight": 1.1},
+    "logistics_center":    {"name": "🚛 مرکز لجستیک",      "base_cost": 24000, "cost_growth": 0.55, "quality_weight": 1.0},
 }
 INFRASTRUCTURE_MAX_LEVEL = 10
+
+# منطقه‌ی صنعتی (industrial_zone) به کسب‌وکارهایِ این لیست یه پاداشِ دائمیِ
+# درآمد می‌ده (متناسب با Levelش) - برایِ اینکه صرفاً یه شاخصِ تزئینی نباشه.
+INFRASTRUCTURE_INDUSTRIAL_BONUS_TYPES = ("factory", "manufacturing_co", "mine")
+INFRASTRUCTURE_INDUSTRIAL_BONUS_PER_LEVEL = 0.02   # هر Level = ۲٪ درآمدِ بیشتر برایِ این کسب‌وکارها
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 🏛 DIGNANTI V18 — فاز ۷ (مالیات و دولت): خزانه‌ی عمومیِ گروه

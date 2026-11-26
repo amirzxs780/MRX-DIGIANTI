@@ -62,6 +62,20 @@ _active_event = defaultdict(lambda: None)  # chat_id -> {"key","ticks_left"} | N
 # chat_id -> uid -> symbol -> {"qty": float, "invested": int}
 _portfolio = defaultdict(lambda: defaultdict(lambda: defaultdict(dict)))
 
+# فاز ۱۹ V18 (تکمیلِ بخشِ۱۶: «مدیریتِ بازار») — فریزِ مخصوصِ همین بازار؛
+# برخلافِ freeze_economy_commandِ economy_admin (که کلِ اقتصاد رو متوقف
+# می‌کنه)، این فقط معاملاتِ بازار رو می‌بنده - بقیه‌ی اقتصاد (بانک، شغل،
+# کسب‌وکار، ...) عادی کار می‌کنه.
+_frozen: dict[int, bool] = defaultdict(bool)
+
+
+def is_frozen(chat_id: int) -> bool:
+    return _frozen.get(chat_id, False)
+
+
+def set_frozen(chat_id: int, frozen: bool) -> None:
+    _frozen[chat_id] = frozen
+
 # chat_id -> uid -> {"level","xp","wins","losses","total_profit","total_loss","streak","best_streak","last_ts"}
 _trading = defaultdict(dict)
 _trade_daily = defaultdict(dict)        # chat_id -> uid -> {"date","count"}
@@ -296,6 +310,9 @@ async def buy_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
         await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
         return
+    if is_frozen(chat.id):
+        await message.reply_text("⛔ معاملاتِ بازار موقتاً توسطِ ادمین متوقف شده.")
+        return
     args = context.args or []
     if len(args) < 2:
         await message.reply_text("استفاده: «خرید [نماد] [مبلغ سکه]» یا ‎/buy <نماد> <مبلغ>")
@@ -352,6 +369,9 @@ async def sell_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
         await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
+        return
+    if is_frozen(chat.id):
+        await message.reply_text("⛔ معاملاتِ بازار موقتاً توسطِ ادمین متوقف شده.")
         return
     args = context.args or []
     if len(args) < 2:
@@ -437,6 +457,9 @@ async def trade_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
         await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
+        return
+    if is_frozen(chat.id):
+        await message.reply_text("⛔ معاملاتِ بازار موقتاً توسطِ ادمین متوقف شده.")
         return
 
     uid = update.effective_user.id
@@ -575,6 +598,7 @@ def _collect_state() -> dict:
         "trading": {str(c): {str(u): s for u, s in v.items()} for c, v in _trading.items()},
         "trade_daily": {str(c): {str(u): d for u, d in v.items()} for c, v in _trade_daily.items()},
         "volume_24h": {str(c): dict(v) for c, v in _volume_24h.items()},
+        "frozen": {str(c): f for c, f in _frozen.items() if f},
     }
 
 
@@ -642,5 +666,7 @@ def load_state():
         _trade_daily[int(cid)] = {int(u): d for u, d in v.items()}
     for cid, v in data.get("volume_24h", {}).items():
         _volume_24h[int(cid)] = dict(v)
+    for cid, f in data.get("frozen", {}).items():
+        _frozen[int(cid)] = bool(f)
 
     logger.info("وضعیت موتور Market از فایل بارگذاری شد.")

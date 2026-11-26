@@ -189,6 +189,16 @@ def quality_index(chat_id: int) -> float:
     return round(score / total_weight * 100, 1)
 
 
+def industrial_bonus_multiplier(chat_id: int) -> float:
+    """فاز ۱۸ V18 — منطقه‌ی صنعتی به کسب‌وکارهایِ صنعتی (کارخانه/شرکتِ
+    تولیدی/معدن) یه پاداشِ دائمیِ درآمد می‌ده، متناسب با Levelش - برایِ
+    اینکه این زیرساخت صرفاً یه شاخصِ تزئینی نباشه. بدونِ ساختنِ این زیرساخت
+    (Level=0)، مولتیپلایر دقیقاً ۱.۰ـه - هیچ رفتارِ قدیمی عوض نمی‌شه."""
+    e = _entry(chat_id, "industrial_zone")
+    per_level = getattr(config, "INFRASTRUCTURE_INDUSTRIAL_BONUS_PER_LEVEL", 0.02)
+    return 1.0 + e["level"] * per_level
+
+
 def estimated_population(chat_id: int) -> int:
     """تخمینِ جمعیتِ گروه: تعدادِ اعضایِ شناخته‌شده + پاداشِ کیفیتِ زیرساخت.
     یه تخمینِ ساده و قابل‌توضیحه، نه یه شمارشِ دقیقِ جمعیت‌شناسی."""
@@ -232,6 +242,14 @@ _TYPE_ALIASES = {
     "بیمارستان": "hospital",
     "مدرسه": "school",
     "آب": "water_system", "آبرسانی": "water_system", "آب‌رسانی": "water_system",
+    # فاز ۱۸ V18
+    "شبکه برق": "electric_grid", "شبکه‌ی برق": "electric_grid",
+    "دانشگاه": "university",
+    "مرکز تجاری": "commercial_center",
+    "منطقه صنعتی": "industrial_zone", "منطقه‌ی صنعتی": "industrial_zone",
+    "منطقه مسکونی": "residential_zone", "منطقه‌ی مسکونی": "residential_zone",
+    "منطقه گردشگری": "tourism_zone", "منطقه‌ی گردشگری": "tourism_zone",
+    "مرکز لجستیک": "logistics_center",
 }
 
 

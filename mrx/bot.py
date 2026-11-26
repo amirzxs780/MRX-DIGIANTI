@@ -8376,6 +8376,9 @@ PERSIAN_COMMAND_ALIASES = {
     "بدهی های گروه": economy_admin.group_debts_command,
     "تنظیم نرخ سود بانک": economy_admin.set_interest_rate_command,
     "تنظیم حداقل اعتبار وام": economy_admin.set_credit_rule_command,
+    "توقف بازار": economy_admin.freeze_market_command,
+    "فعال‌سازی بازار": economy_admin.unfreeze_market_command,
+    "فعالسازی بازار": economy_admin.unfreeze_market_command,
     "راهنمای اقتصاد": economy_admin.economy_help_command,
 
     # پاسخ‌دهی خودکار (autoreply_engine) — روشن/خاموش کلی همچنان با «پاسخ خودکار روشن/خاموش»
@@ -8770,6 +8773,8 @@ def main():
     app.add_handler(CommandHandler("groupdebts", economy_admin.group_debts_command))
     app.add_handler(CommandHandler("setinterestrate", economy_admin.set_interest_rate_command))
     app.add_handler(CommandHandler("setcreditmin", economy_admin.set_credit_rule_command))
+    app.add_handler(CommandHandler("freezemarket", economy_admin.freeze_market_command))
+    app.add_handler(CommandHandler("unfreezemarket", economy_admin.unfreeze_market_command))
     app.add_handler(CommandHandler("economyhelp", economy_admin.economy_help_command))
 
     # پنل ویژه‌ی ادمین: سکه/XP/لول (تکی یا همه) + تنظیمات اقتصاد/فروشگاه
