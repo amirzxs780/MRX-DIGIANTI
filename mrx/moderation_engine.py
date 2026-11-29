@@ -367,6 +367,14 @@ async def punish(context, chat_id: int, user_id: int, display_name: str, action:
                 permissions=ChatPermissions(can_send_messages=False),
                 until_date=until,
             )
+            # فیکس مهم: اگه این کاربر از قبل یه میوتِ «فعال» دیگه (مثلاً یه میوتِ
+            # موقتِ قدیمی‌تر) داشته باشه، اون رکورد قدیمی رو غیرفعال می‌کنیم. وگرنه
+            # اگه الان بدون مدت (دائمی) دوباره میوتش کنی، تایمرِ میوتِ موقتِ قبلی
+            # هنوز توی check_expirations فعاله و بعد از رسیدن زمانش، این میوتِ
+            # دائمیِ *جدید* رو هم خودش به‌اشتباه خودکار آزاد می‌کنه. در هر لحظه فقط
+            # باید یه رکوردِ میوتِ فعال برای هر کاربر وجود داشته باشه.
+            for old_m in rec["mutes"]:
+                old_m["active"] = False
             rec["mutes"].append({
                 "reason": reason, "admin_id": admin_id, "ts": _now(), "until": until,
                 "duration_sec": duration_seconds, "source": source, "active": True,
@@ -408,6 +416,11 @@ async def punish(context, chat_id: int, user_id: int, display_name: str, action:
         elif action == "ban":
             until = None if not duration_seconds else int(time.time()) + duration_seconds
             await context.bot.ban_chat_member(chat_id=chat_id, user_id=user_id, until_date=until)
+            # همون فیکس بالا، برای بن: یه بنِ فعالِ قدیمی‌تر (مثلاً موقت) نباید بتونه
+            # بعداً خودکار یه بنِ *جدیدِ* دائمی رو لغو کنه. همیشه فقط یه رکوردِ بنِ
+            # فعال داریم؛ رکوردهای قبلی صرفاً برای تاریخچه نگه داشته می‌شن.
+            for old_b in rec["bans"]:
+                old_b["active"] = False
             rec["bans"].append({
                 "reason": reason, "admin_id": admin_id, "ts": _now(), "until": until,
                 "source": source, "active": True,
@@ -605,41 +618,139 @@ def list_active_bans(chat_id) -> list:
 # ---------------------------------------------------------------------------
 # ⏰ انقضای خودکار Mute/Ban موقت (شبیه lock_engine.check_temp_lock_expiry)
 # ---------------------------------------------------------------------------
+# فیکس نسبت به نسخه‌ی قبلی: قبلاً وقتی یه میوت/بنِ موقت (مثلاً «۸ دقیقه») خودش
+# به‌صورت خودکار تموم می‌شد، فقط فلگ داخلی active=False می‌شد و اکشن تلگرامی
+# اجرا می‌شد - اما هیچ‌جا (نه تاریخچه‌ی /modhistory، نه ریسک‌اسکور، نه Mod Log،
+# نه خود گروه) ثبت نمی‌شد؛ از دید ادمین انگار اتفاقی نیفتاده بود. از الان هر
+# انقضای خودکار دقیقاً همون مسیر ثبتِ یه آن‌میوت/آن‌بنِ دستی رو طی می‌کنه:
+# تاریخچه + ریسک + Mod Log + (اختیاری) پیام اطلاع‌رسانی توی خود گروه. علاوه
+# بر این، اگه اکشن واقعیِ تلگرام (restrict/unban) به هر دلیلی (مثلاً ربات
+# دیگه ادمین نیست) شکست بخوره، به‌جای قورت دادن ساکت خطا، توی لاگ و تاریخچه
+# مشخص می‌شه که ممکنه با تلگرام هماهنگ نباشه - تا رفعِ خودکار هیچ‌وقت «دروغِ
+# خاموش» نشه.
+
+
+def _expiry_display_name(user_id: int) -> str:
+    try:
+        import bot as host
+        return host._user_display_names.get(user_id, str(user_id))
+    except Exception:
+        return str(user_id)
+
+
+class _ExpiryContext:
+    """شبیه‌ساز سبکِ ContextTypes.DEFAULT_TYPE: _send_mod_log/_safe_send فقط به
+    context.bot نیاز دارن، ولی check_expirations فقط bot خام رو (بدون کانتکستِ
+    کامل PTB) از _periodic_save_loop می‌گیره؛ این wrapper همون یه attribute رو
+    فراهم می‌کنه تا کل مسیر ثبت/لاگِ punish() بدون کپی‌کاری دوباره استفاده بشه."""
+    __slots__ = ("bot",)
+
+    def __init__(self, bot):
+        self.bot = bot
+
+
+async def _expire_mute(ctx: _ExpiryContext, chat_id: int, user_id: int, m: dict) -> None:
+    """یه رکورد میوتِ موقتِ تمام‌شده رو واقعاً روی تلگرام آزاد می‌کنه و کامل ثبت می‌کنه."""
+    event_id = f"expire-mute-{chat_id}-{user_id}-{m.get('ts')}"
+    if _dedup_seen(event_id):
+        return
+    m["active"] = False
+    display_name = _expiry_display_name(user_id)
+
+    telegram_ok = True
+    try:
+        await ctx.bot.restrict_chat_member(
+            chat_id=chat_id, user_id=user_id,
+            permissions=ChatPermissions(can_send_messages=True),
+        )
+    except Exception as e:
+        telegram_ok = False
+        logger.warning(
+            f"آزادسازی خودکارِ میوتِ {user_id} توی چت {chat_id} ناموفق بود "
+            f"(شاید ربات دیگه دسترسی Restrict Members نداره؛ ممکنه نیاز به رفع "
+            f"دستی باشه): {e}"
+        )
+    try:
+        import bot as host
+        host._active_mutes[chat_id].pop(user_id, None)
+    except Exception:
+        pass
+
+    reason = "پایان خودکار مدت میوت" if telegram_ok else "پایان خودکار مدت میوت (⚠️ هماهنگی با تلگرام نامطمئنه)"
+    _append_history(chat_id, user_id, "unmute", reason, "خودکار", None, "AUTO_EXPIRY")
+    _sync_legacy(chat_id, user_id)
+    compute_risk(chat_id, user_id)
+
+    if telegram_ok and getattr(config, "MODERATION_NOTIFY_ON_EXPIRY", True):
+        text = f"🔊 مدت میوتِ {display_name} تموم شد؛ خودکار آزاد شد و دوباره می‌تونه توی گروه پیام بده."
+        await _safe_send(ctx, chat_id, text, "unmute", None)
+
+    await _send_mod_log(ctx, chat_id, "unmute", user_id, display_name,
+                         reason, "—", "خودکار (AUTO_EXPIRY)", "AUTO_EXPIRY")
+
+
+async def _expire_ban(ctx: _ExpiryContext, chat_id: int, user_id: int, b: dict) -> None:
+    """یه رکورد بنِ موقتِ تمام‌شده رو واقعاً آن‌بن می‌کنه و کامل ثبت می‌کنه."""
+    event_id = f"expire-ban-{chat_id}-{user_id}-{b.get('ts')}"
+    if _dedup_seen(event_id):
+        return
+    b["active"] = False
+    display_name = _expiry_display_name(user_id)
+
+    telegram_ok = True
+    try:
+        await ctx.bot.unban_chat_member(chat_id=chat_id, user_id=user_id, only_if_banned=True)
+    except Exception as e:
+        telegram_ok = False
+        logger.warning(
+            f"آن‌بنِ خودکارِ {user_id} توی چت {chat_id} ناموفق بود "
+            f"(شاید ربات دیگه دسترسی Ban Users نداره؛ ممکنه نیاز به رفع دستی باشه): {e}"
+        )
+    try:
+        import bot as host
+        host._banned_users[chat_id].discard(user_id)
+    except Exception:
+        pass
+
+    reason = "پایان خودکار مدت بن" if telegram_ok else "پایان خودکار مدت بن (⚠️ هماهنگی با تلگرام نامطمئنه)"
+    _append_history(chat_id, user_id, "unban", reason, "خودکار", None, "AUTO_EXPIRY")
+    _sync_legacy(chat_id, user_id)
+    compute_risk(chat_id, user_id)
+
+    if telegram_ok and getattr(config, "MODERATION_NOTIFY_ON_EXPIRY", True):
+        text = f"✅ مدت بنِ {display_name} تموم شد؛ خودکار آن‌بن شد و دوباره می‌تونه به گروه برگرده."
+        await _safe_send(ctx, chat_id, text, "unban", None)
+
+    await _send_mod_log(ctx, chat_id, "unban", user_id, display_name,
+                         reason, "—", "خودکار (AUTO_EXPIRY)", "AUTO_EXPIRY")
+
 
 async def check_expirations(bot):
+    """هر چند ثانیه (طبق config.STATE_SAVE_INTERVAL_SECONDS، پیش‌فرض ۳۰ ثانیه) از
+    _periodic_save_loop صدا زده می‌شه. هر میوت/بنِ موقتی که زمانش تموم شده رو واقعاً
+    روی تلگرام آزاد می‌کنه - نه فقط فلگ داخلی - و دقیقاً مثل یه اکشن دستیِ ادمین کامل
+    ثبت می‌کنه (تاریخچه/ریسک/Mod Log/پیام توی گروه). یه بنِ ۸ دقیقه‌ای یا میوتِ ۸
+    دقیقه‌ای بنابراین حداکثر با تأخیرِ یه تیک (۳۰ ثانیه) خودش باز می‌شه، بدون این‌که
+    ردی از خودش جا نذاره."""
     if bot is None:
         return
     now = _now()
+    ctx = _ExpiryContext(bot)
     try:
         for chat_id, users in list(_DATA.items()):
             for user_id, rec in list(users.items()):
-                for m in rec.get("mutes", []):
+                for m in list(rec.get("mutes", [])):
                     if m.get("active") and m.get("until") and m["until"] <= now:
-                        m["active"] = False
                         try:
-                            await bot.restrict_chat_member(
-                                chat_id=chat_id, user_id=user_id,
-                                permissions=ChatPermissions(can_send_messages=True),
-                            )
-                        except Exception:
-                            pass
-                        try:
-                            import bot as host
-                            host._active_mutes[chat_id].pop(user_id, None)
-                        except Exception:
-                            pass
-                for b in rec.get("bans", []):
+                            await _expire_mute(ctx, chat_id, user_id, m)
+                        except Exception as e:
+                            logger.warning(f"پردازش انقضای میوتِ {user_id}@{chat_id} ناموفق بود: {e}")
+                for b in list(rec.get("bans", [])):
                     if b.get("active") and b.get("until") and b["until"] <= now:
-                        b["active"] = False
                         try:
-                            await bot.unban_chat_member(chat_id=chat_id, user_id=user_id, only_if_banned=True)
-                        except Exception:
-                            pass
-                        try:
-                            import bot as host
-                            host._banned_users[chat_id].discard(user_id)
-                        except Exception:
-                            pass
+                            await _expire_ban(ctx, chat_id, user_id, b)
+                        except Exception as e:
+                            logger.warning(f"پردازش انقضای بنِ {user_id}@{chat_id} ناموفق بود: {e}")
     except Exception as e:
         logger.warning(f"چک انقضای Mute/Ban موتور مدیریت ناموفق بود: {e}")
 
