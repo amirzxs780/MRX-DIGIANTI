@@ -60,6 +60,7 @@ except ImportError:
     MessageOriginChannel = None
 
 import config
+import log_engine
 import lock_engine
 import spam_engine
 import moderation_engine
@@ -209,6 +210,10 @@ _version_state: dict = {
 _message_counts = defaultdict(lambda: defaultdict(int))
 # آخرین نامی که از هر کاربر دیدیم (برای نمایش توی لیست تاپ)
 _user_display_names = {}
+# آخرین یوزرنیمِ شناخته‌شده‌ی هر کاربر (user_id -> "username" بدون @) - برای سیستمِ
+# لاگِ پرجزییات (log_engine.py) استفاده می‌شه تا بدونِ زدنِ API اضافه به تلگرام،
+# بتونه توی پیام‌های لاگ، یوزرنیمِ واقعیِ کاربر رو هم (در کنارِ نام و آیدیِ عددی) نشون بده.
+_user_known_usernames: dict = {}
 
 # تعداد اخطارهای هر کاربر: chat_id -> user_id -> تعداد
 _warnings = defaultdict(lambda: defaultdict(int))
@@ -814,15 +819,22 @@ def _prune_warnings(chat_id: int, user_id: int) -> int:
     return len(valid)
 
 
-async def _log_admin_action(context: ContextTypes.DEFAULT_TYPE, chat_id: int, text: str):
-    """اگه ADMIN_LOG_CHANNEL_ID توی config.py تنظیم شده باشه، این اکشن مدیریتی رو به کانال لاگ می‌فرسته."""
+async def _log_admin_action(context: ContextTypes.DEFAULT_TYPE, chat_id: int, text: str, *, prefixed: bool = True):
+    """اگه ADMIN_LOG_CHANNEL_ID توی config.py تنظیم شده باشه، این اکشن مدیریتی رو به کانال لاگ می‌فرسته.
+
+    prefixed=True (پیش‌فرض، برای سازگاریِ کاملِ همه‌ی فراخوانی‌های قدیمی): یه خطِ
+    «📋 چت: <chat_id>» جلوی متن اضافه می‌شه.
+    prefixed=False: متن عیناً فرستاده می‌شه - برای زمانی که متن (مثلِ خروجیِ
+    log_engine.build_log_text) از قبل شاملِ اطلاعاتِ کاملِ گروه هست و تکرارِ
+    آیدیِ گروه فقط لاگ رو شلوغ می‌کنه."""
     log_channel = getattr(config, "ADMIN_LOG_CHANNEL_ID", None)
     if not log_channel:
         return
+    full_text = f"📋 چت: {chat_id}\n{text}" if prefixed else text
     try:
         await context.bot.send_message(
             chat_id=log_channel,
-            text=f"📋 چت: {chat_id}\n{text}",
+            text=full_text,
         )
     except Exception as e:
         logger.warning(f"ارسال به کانال لاگ ناموفق بود: {e}")
@@ -2741,6 +2753,11 @@ async def track_chat_and_stats(update: Update, context: ContextTypes.DEFAULT_TYP
         _user_display_names[user.id] = user.first_name or user.username or str(user.id)
         if user.username:
             _username_to_id[user.username.lower()] = user.id
+            _user_known_usernames[user.id] = user.username
+        else:
+            # کاربر یوزرنیم نداره/برش‌داشته - کشِ قدیمی رو هم پاک می‌کنیم تا لاگ‌ها
+            # به‌جای یوزرنیمِ قدیمیِ احتمالاً نامعتبر، صادقانه «ثبت‌نشده» نشون بدن.
+            _user_known_usernames.pop(user.id, None)
 
     settings = _chat_settings[chat.id]
     if not settings.get("bot_enabled", False):
@@ -4712,7 +4729,13 @@ async def promote_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # ⚡️ لاگِ کانال مدیریتی (اگه تنظیم شده باشه) بعد از جواب‌دادن به ادمین، در پس‌زمینه
     # فرستاده می‌شه - اگه کانال لاگ کند/پرترافیک باشه، دیگه معطلِ جوابِ خودِ دستور نمی‌شه.
     asyncio.create_task(
-        _log_admin_action(context, chat_id, f"👑 Promote\n👤 {name}\n🧑‍💼 توسط: {update.effective_user.first_name}")
+        log_engine.log_event(
+            context, chat_id,
+            title="ارتقا به ادمین (Promote)", emoji="👑",
+            target=log_engine.Entity(target_id, name),
+            actor=update.effective_user,
+            details={"لقب ادمینی": title_text if title and title_ok else None},
+        )
     )
 
 
@@ -4739,7 +4762,12 @@ async def demote_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         await update.effective_message.reply_text(f"{name} از ادمینی عزل شد.")
         asyncio.create_task(
-            _log_admin_action(context, chat_id, f"⬇️ Demote\n👤 {name}\n🧑‍💼 توسط: {update.effective_user.first_name}")
+            log_engine.log_event(
+                context, chat_id,
+                title="عزل از ادمین (Demote)", emoji="⬇️",
+                target=log_engine.Entity(target_id, name),
+                actor=update.effective_user,
+            )
         )
     except Exception as e:
         logger.warning(f"عزل ناموفق بود: {e}")
@@ -4799,9 +4827,12 @@ async def settag_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if title_ok and title_text:
         await update.effective_message.reply_text(f"🏷 تگِ ادمینیِ {name} روی «{title_text}» تنظیم شد.")
         asyncio.create_task(
-            _log_admin_action(
+            log_engine.log_event(
                 context, chat_id,
-                f"🏷 Set Admin Tag\n👤 {name}\n🏷 {title_text}\n🧑‍💼 توسط: {update.effective_user.first_name}",
+                title="تغییر تگ ادمینی (Set Admin Tag)", emoji="🏷",
+                target=log_engine.Entity(target_id, name),
+                actor=update.effective_user,
+                details={"تگ جدید": title_text},
             )
         )
     else:
@@ -5331,7 +5362,13 @@ async def _execute_pending_panel_action(update: Update, context: ContextTypes.DE
                 )
         await _reply(text)
         asyncio.create_task(
-            _log_admin_action(context, chat_id, f"👑 Promote (از پنل)\n👤 {name}\n🧑‍💼 توسط: {user.first_name}")
+            log_engine.log_event(
+                context, chat_id,
+                title="ارتقا به ادمین (از پنل)", emoji="👑",
+                target=log_engine.Entity(target_id, name),
+                actor=user,
+                details={"لقب ادمینی": title_text if title and title_ok else None},
+            )
         )
 
     elif action == "demote":
@@ -5346,7 +5383,12 @@ async def _execute_pending_panel_action(update: Update, context: ContextTypes.DE
             )
             await _reply(f"{name} از ادمینی عزل شد.")
             asyncio.create_task(
-                _log_admin_action(context, chat_id, f"⬇️ Demote (از پنل)\n👤 {name}\n🧑‍💼 توسط: {user.first_name}")
+                log_engine.log_event(
+                    context, chat_id,
+                    title="عزل از ادمین (از پنل)", emoji="⬇️",
+                    target=log_engine.Entity(target_id, name),
+                    actor=user,
+                )
             )
         except Exception as e:
             logger.warning(f"عزل ناموفق بود: {e}")

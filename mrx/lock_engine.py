@@ -22,6 +22,7 @@ bot.py قبلاً کامل لود شده.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -37,6 +38,7 @@ from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes, ApplicationHandlerStop
 
 import config
+import log_engine
 
 logger = logging.getLogger("lock_engine")
 
@@ -602,10 +604,28 @@ def _log_violation(chat_id: int, user_id: int, message_id: int, lock_key: str, a
     })
 
 
-def log_audit(chat_id: int, admin_id: int, admin_name: str, action_desc: str):
+def log_audit(chat_id: int, admin_id: int, admin_name: str, action_desc: str, context=None):
+    """ثبتِ یه تغییرِ تنظیمات (قفل/استثنا/وایت‌لیست/زمان‌بندی و ...) توسطِ یه ادمین.
+
+    همیشه توی تاریخچه‌ی داخلیِ چت (برای ‎/lockstats و امثالش) ذخیره می‌شه. اگه
+    context هم داده بشه، علاوه‌بر اون، یه نسخه‌ی پرجزییات (با آیدیِ عددی + یوزرنیمِ
+    ادمین، در کنارِ نامش) به کانال/گروهِ لاگِ ادمین هم فرستاده می‌شه - بدونِ این‌که
+    فراخوانی‌کننده مجبور باشه await کنه (fire-and-forget، تا دستورِ خودِ ادمین کند نشه)."""
     _audit_log[chat_id].append({
         "ts": _now(), "admin_id": admin_id, "admin_name": admin_name, "action": action_desc,
     })
+    if context is not None:
+        async def _send():
+            await log_engine.log_event(
+                context, chat_id,
+                title="تغییر تنظیمات Lock Engine", emoji="🔧",
+                actor=log_engine.Entity(admin_id, admin_name),
+                details={"تغییر اعمال‌شده": action_desc},
+            )
+        try:
+            asyncio.create_task(_send())
+        except Exception as e:
+            logger.warning(f"ارسال لاگ تنظیمات قفل ناموفق بود: {e}")
 
 
 def get_stats(chat_id: int) -> dict:
@@ -798,12 +818,21 @@ async def _apply_action(
                 )
             await _log_to_moderation_engine(chat_id, user_id, "ban", f"{lock_key}: {reason}", None)
 
+    lock_info = LOCK_TYPES.get(lock_key, {"emoji": "🔒", "label": lock_key})
+    profile = get_user_lock_profile(chat_id, user_id)
     await _safe_call(
-        lambda: host._log_admin_action(
+        lambda: log_engine.log_event(
             context, chat_id,
-            f"🔐 Lock Engine\n{LOCK_TYPES.get(lock_key, {}).get('emoji', '🔒')} نوع: {LOCK_TYPES.get(lock_key, {}).get('label', lock_key)}\n"
-            f"👤 {display_name}\n⚡ اکشن: {'+'.join(actions)}\n📝 {reason}"
-            + (" (🧪 حالت تست - اجرا نشد)" if dry else ""),
+            title="تخلف شناسایی‌شده توسط Lock Engine", emoji=lock_info.get("emoji", "🔒"),
+            target=log_engine.Entity(user_id, display_name),
+            details={
+                "نوع قفل": lock_info.get("label", lock_key),
+                "اکشن اعمال‌شده": "+".join(actions) or "—",
+                "دلیل/توضیح": reason,
+                "مجموع تخلفات این کاربر": profile.get("total"),
+                "امتیاز تخلف": f"{profile.get('score')} ({profile.get('level')})",
+                "حالت تست": "بله (اکشن واقعی اجرا نشد)" if dry else None,
+            },
         ),
         "لاگ ادمین",
     )
@@ -1106,7 +1135,7 @@ async def panel_callback_handler(update, context: ContextTypes.DEFAULT_TYPE):
             new_val = not host._chat_settings[chat_id].get("bot_enabled", False)
             host._chat_settings[chat_id]["bot_enabled"] = new_val
             log_audit(chat_id, user_id, query.from_user.first_name or str(user_id),
-                      f"وضعیت سیستم → {'روشن' if new_val else 'خاموش'}")
+                      f"وضعیت سیستم → {'روشن' if new_val else 'خاموش'}", context=context)
             await host.save_state()
             if new_val:
                 try:
@@ -1122,7 +1151,7 @@ async def panel_callback_handler(update, context: ContextTypes.DEFAULT_TYPE):
         new_val = not _get_setting(chat_id, lock_key)
         _set_setting(chat_id, lock_key, new_val)
         log_audit(chat_id, user_id, query.from_user.first_name or str(user_id),
-                  f"{LOCK_TYPES[lock_key]['label']} → {'روشن' if new_val else 'خاموش'}")
+                  f"{LOCK_TYPES[lock_key]['label']} → {'روشن' if new_val else 'خاموش'}", context=context)
         await host.save_state()
         text, markup = build_panel(chat_id)
         await _safe_call(lambda: query.edit_message_text(text, reply_markup=markup), "ویرایش پنل")
@@ -1395,7 +1424,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
         elif action == "remove":
             _exceptions[chat_id].discard(uid)
             await update.effective_message.reply_text(f"✅ استثنای کاربر {uid} حذف شد.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"exception {action} {uid}")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"exception {action} {uid}", context=context)
         await host.save_state()
         return
 
@@ -1412,7 +1441,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
         else:
             _bot_allowlist[chat_id].discard(bid)
             await update.effective_message.reply_text(f"✅ ربات {bid} از Allowlist حذف شد.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"bot-allowlist {action} {bid}")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"bot-allowlist {action} {bid}", context=context)
         await host.save_state()
         return
 
@@ -1425,7 +1454,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
         elif action == "remove":
             _whitelist_domains[chat_id].discard(domain)
             await update.effective_message.reply_text(f"✅ «{domain}» از وایت‌لیست حذف شد.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"whitelist {action} {domain}")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"whitelist {action} {domain}", context=context)
         await host.save_state()
         return
 
@@ -1438,7 +1467,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
         elif action == "remove":
             _blacklist_domains[chat_id].discard(domain)
             await update.effective_message.reply_text(f"✅ «{domain}» از بلک‌لیست دامنه حذف شد.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"domain-blacklist {action} {domain}")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"domain-blacklist {action} {domain}", context=context)
         await host.save_state()
         return
 
@@ -1464,7 +1493,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
                 f"✅ «{LOCK_TYPES[lock_key]['label']}» از {start} تا {end}"
                 + (f" (روزهای {','.join(days)})" if days else " (هر روز)") + " قفل خواهد بود."
             )
-            log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"schedule {lock_key} {start}-{end}")
+            log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"schedule {lock_key} {start}-{end}", context=context)
             await host.save_state()
             return
         await update.effective_message.reply_text("استفاده: ‎/lock schedule <نوع> <شروع HH:MM> <پایان HH:MM> [MO,TU,...]\nمثال: ‎/lock schedule media 23:00 07:00 FR,SA")
@@ -1503,7 +1532,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
         await update.effective_message.reply_text(
             "🚨 حالت اضطراری فعال شد." if ok else "از قبل توی حالت اضطراری هستیم."
         )
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "emergency ON")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "emergency ON", context=context)
         await host.save_state()
         return
 
@@ -1516,7 +1545,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
                 _set_setting(chat_id, k, True)
             _pending_confirmation.pop(key, None)
             await update.effective_message.reply_text("✅ همه‌ی قفل‌ها فعال شدن.")
-            log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "lock all")
+            log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "lock all", context=context)
             await host.save_state()
         else:
             _pending_confirmation[key] = {"cmd": "lock_all", "expires": _now() + _CONFIRM_WINDOW_SECONDS}
@@ -1540,7 +1569,7 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
             return
         get_lock_cfg(chat_id, lock_key)["action"] = act
         await update.effective_message.reply_text(f"✅ اکشن «{LOCK_TYPES[lock_key]['label']}» روی «{act}» تنظیم شد.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} action={act}")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} action={act}", context=context)
         await host.save_state()
         return
 
@@ -1634,13 +1663,13 @@ async def lock_command(update, context: ContextTypes.DEFAULT_TYPE):
             await update.effective_message.reply_text(
                 f"⏱️ «{LOCK_TYPES[lock_key]['label']}» برای {args[1]} قفل شد."
             )
-            log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} temp-lock {args[1]}")
+            log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} temp-lock {args[1]}", context=context)
             await host.save_state()
             return
 
     _set_setting(chat_id, lock_key, True)
     await update.effective_message.reply_text(f"🔒 «{LOCK_TYPES[lock_key]['label']}» قفل شد.")
-    log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} → ON")
+    log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} → ON", context=context)
     await host.save_state()
 
 
@@ -1660,7 +1689,7 @@ async def unlock_command(update, context: ContextTypes.DEFAULT_TYPE):
     if sub == "emergency":
         ok = exit_emergency(chat_id)
         await update.effective_message.reply_text("✅ از حالت اضطراری خارج شدیم." if ok else "توی حالت اضطراری نیستیم.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "emergency OFF")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "emergency OFF", context=context)
         await host.save_state()
         return
     if sub == "all":
@@ -1668,7 +1697,7 @@ async def unlock_command(update, context: ContextTypes.DEFAULT_TYPE):
             _set_setting(chat_id, k, False)
             clear_temp_lock(chat_id, k, turn_off=False)
         await update.effective_message.reply_text("✅ همه‌ی قفل‌ها خاموش شدن.")
-        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "unlock all")
+        log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", "unlock all", context=context)
         await host.save_state()
         return
 
@@ -1679,7 +1708,7 @@ async def unlock_command(update, context: ContextTypes.DEFAULT_TYPE):
     clear_temp_lock(chat_id, lock_key, turn_off=True)
     clear_schedule(chat_id, lock_key)
     await update.effective_message.reply_text(f"🔓 «{LOCK_TYPES[lock_key]['label']}» باز شد.")
-    log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} → OFF")
+    log_audit(chat_id, update.effective_user.id, update.effective_user.first_name or "?", f"{lock_key} → OFF", context=context)
     await host.save_state()
 
 

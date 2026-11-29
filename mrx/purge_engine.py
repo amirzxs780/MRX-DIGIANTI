@@ -45,6 +45,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
 
 import config
+import log_engine
 import spam_engine
 
 logger = logging.getLogger("purge_engine")
@@ -728,9 +729,18 @@ async def _run_purge(update, context, chat_id: int, ids: list[int], spec: PurgeS
 
     if getattr(config, "PURGE_LOG_ENABLED", True):
         try:
-            await host._log_admin_action(
+            actor = update.effective_user if update and update.effective_user else log_engine.Entity(None, executor_name)
+            await log_engine.log_event(
                 context, chat_id,
-                f"🧹 Purge ({filter_summary})\n🗑️ حذف‌شده: {deleted}\n⚠️ ناموفق: {failed}\n🧑‍💼 توسط: {executor_name}",
+                title="پاکسازی پیام‌ها (Purge)", emoji="🧹",
+                actor=actor,
+                details={
+                    "فیلترها": filter_summary or "—",
+                    "تعداد حذف‌شده": deleted,
+                    "تعداد ناموفق": failed,
+                    "مدت اجرا": f"{elapsed:.1f} ثانیه",
+                    "یادداشت": full_note,
+                },
             )
         except Exception as e:
             logger.warning(f"لاگ ادمین پاکسازی ناموفق بود: {e}")
@@ -818,8 +828,15 @@ async def _legacy_purge_by_reply(update, context) -> None:
         pass
 
     if getattr(config, "PURGE_LOG_ENABLED", True):
-        await host._log_admin_action(
-            context, chat_id, f"🧹 Purge\n🗑️ حدود {deleted} پیام\n🧑‍💼 توسط: {executor_name}",
+        await log_engine.log_event(
+            context, chat_id,
+            title="پاکسازی پیام‌ها (Purge - حالت ریپلای)", emoji="🧹",
+            actor=(user if user else log_engine.Entity(None, executor_name)),
+            details={
+                "تعداد حذف‌شده (تقریبی)": deleted,
+                "از پیام شماره": start_id,
+                "تا پیام شماره": end_id,
+            },
         )
 
 

@@ -261,28 +261,33 @@ _ACTION_LABEL = {"warn": "اخطار", "mute": "میوت", "unmute": "آن‌م�
 
 
 async def _send_mod_log(context, chat_id: int, action: str, user_id: int, display_name: str,
-                         reason: str, duration: str, admin_name: str, source: str):
+                         reason: str, duration: str, admin_name: str, admin_id: int | None, source: str):
     try:
-        import bot as host
+        import log_engine
     except Exception:
         return
     emoji = _ACTION_EMOJI.get(action, "🛡️")
     label = _ACTION_LABEL.get(action, action)
     rec = _user_record(chat_id, user_id)
     risk = int(rec.get("risk_score", 0))
-    lines = [
-        f"{emoji} {label} ثبت شد",
-        f"👤 {display_name}  (ID: {user_id})",
-        f"📌 دلیل: {reason or '—'}",
-    ]
-    if duration and duration != "—":
-        lines.append(f"⏱ مدت: {duration}")
-    lines.append(f"🤖 منبع: {source}")
-    lines.append(f"👮 ادمین: {admin_name or 'خودکار'}")
-    lines.append(f"📊 ریسک فعلی: {risk}/100 ({risk_label(risk)})")
-    text = "\n".join(lines)
+    is_auto = source and source != "MANUAL"
     try:
-        await host._log_admin_action(context, chat_id, text)
+        await log_engine.log_event(
+            context, chat_id,
+            title=f"{label} ثبت شد", emoji=emoji,
+            target=log_engine.Entity(user_id, display_name),
+            actor=(log_engine.Entity(admin_id, admin_name) if not is_auto or admin_id
+                   else log_engine.Entity(None, "خودکار (بدون دخالت ادمین)")),
+            details={
+                "دلیل": reason or "—",
+                "مدت": duration if duration and duration != "—" else None,
+                "منبع اکشن": source,
+                "امتیاز ریسک فعلی": f"{risk}/100 ({risk_label(risk)})",
+                "مجموع اخطار": rec.get("warn_total"),
+                "مجموع میوت": rec.get("mute_total"),
+                "مجموع بن": rec.get("ban_total"),
+            },
+        )
     except Exception as e:
         logger.warning(f"ارسال Moderation Log ناموفق بود: {e}")
 
@@ -479,7 +484,7 @@ async def punish(context, chat_id: int, user_id: int, display_name: str, action:
 
     await _send_mod_log(context, chat_id, action, user_id, display_name, reason,
                          duration_txt if action in ("warn", "mute", "ban") else "—",
-                         admin_name, source)
+                         admin_name, admin_id, source)
 
     # اگه اکشن Warn بود، نردبان تصاعدی رو چک کن و در صورت رسیدن به آستانه، خودکار Mute/Ban بزن
     if action == "warn":
@@ -686,7 +691,7 @@ async def _expire_mute(ctx: _ExpiryContext, chat_id: int, user_id: int, m: dict)
         await _safe_send(ctx, chat_id, text, "unmute", None)
 
     await _send_mod_log(ctx, chat_id, "unmute", user_id, display_name,
-                         reason, "—", "خودکار (AUTO_EXPIRY)", "AUTO_EXPIRY")
+                         reason, "—", "خودکار (AUTO_EXPIRY)", None, "AUTO_EXPIRY")
 
 
 async def _expire_ban(ctx: _ExpiryContext, chat_id: int, user_id: int, b: dict) -> None:
@@ -722,7 +727,7 @@ async def _expire_ban(ctx: _ExpiryContext, chat_id: int, user_id: int, b: dict) 
         await _safe_send(ctx, chat_id, text, "unban", None)
 
     await _send_mod_log(ctx, chat_id, "unban", user_id, display_name,
-                         reason, "—", "خودکار (AUTO_EXPIRY)", "AUTO_EXPIRY")
+                         reason, "—", "خودکار (AUTO_EXPIRY)", None, "AUTO_EXPIRY")
 
 
 async def check_expirations(bot):
