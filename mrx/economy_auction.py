@@ -94,6 +94,39 @@ def _adapter(asset_type: str):
     raise AuctionError(f"نوعِ دارایی «{asset_type}» پشتیبانی نمی‌شه.")
 
 
+_QUANTITY_ASSET_TYPES = {"stock", "commodity"}
+
+
+def _get_quantity_holding(chat_id: int, asset_type: str, ref, uid: int) -> float:
+    if asset_type == "stock":
+        import economy_stock
+        return economy_stock._holdings[chat_id][ref].get(uid, 0.0)
+    if asset_type == "commodity":
+        import economy_trade
+        return economy_trade.get_holding(chat_id, uid, ref)
+    raise AuctionError(f"نوعِ کمیتیِ ناشناخته: {asset_type}")
+
+
+def _set_quantity_holding(chat_id: int, asset_type: str, ref, uid: int, qty: float) -> None:
+    if asset_type == "stock":
+        import economy_stock
+        economy_stock._holdings[chat_id][ref][uid] = qty
+    elif asset_type == "commodity":
+        import economy_trade
+        economy_trade._holdings[chat_id][uid][ref] = qty
+    else:
+        raise AuctionError(f"نوعِ کمیتیِ ناشناخته: {asset_type}")
+
+
+def _quantity_label(asset_type: str, ref, qty: float) -> str:
+    if asset_type == "stock":
+        return f"{qty:.0f} سهم از شرکتِ #{ref}"
+    if asset_type == "commodity":
+        name = config.COMMODITIES.get(ref, {}).get("name", ref)
+        return f"{qty:.0f} واحد {name}"
+    return "؟"
+
+
 def _asset_label(asset_type: str, asset: dict) -> str:
     try:
         adapter = _adapter(asset_type)
@@ -124,8 +157,8 @@ def _active_count_for_seller(chat_id: int, uid: int) -> int:
     )
 
 
-def create_auction(chat_id: int, seller_uid: int, asset_type: str, asset_id: int,
-                    start_price: int, duration_minutes: int) -> dict:
+def create_auction(chat_id: int, seller_uid: int, asset_type: str, asset_id,
+                    start_price: int, duration_minutes: int, qty: float | None = None) -> dict:
     if start_price <= 0:
         raise AuctionError("قیمتِ پایه باید مثبت باشه.")
     min_d = getattr(config, "AUCTION_MIN_DURATION_MINUTES", 10)
@@ -136,13 +169,28 @@ def create_auction(chat_id: int, seller_uid: int, asset_type: str, asset_id: int
     if _active_count_for_seller(chat_id, seller_uid) >= max_active:
         raise AuctionError(f"حداکثر {max_active} مزایده‌ی فعال هم‌زمان مجازه.")
 
-    adapter = _adapter(asset_type)
-    owned_list = adapter.owned(chat_id, seller_uid)
-    item = next((it for it in owned_list if it.get("id") == asset_id), None)
-    if item is None:
-        raise AuctionError("این دارایی پیدا نشد (مطمئن شو شناسه درسته و مالکشی).")
-
-    owned_list.remove(item)  # Escrow: تا پایانِ مزایده دیگه جزوِ دارایی‌های فروشنده نیست
+    asset_ref = None
+    if asset_type in _QUANTITY_ASSET_TYPES:
+        # فاز ۲۰ V18 — سهام/کالا: دارایی یه «مقدار» از یه چیزِ تعویض‌پذیره،
+        # نه یه آیتمِ مجزا با id. asset_id اینجا نقشِ مرجع رو بازی می‌کنه
+        # (company_id برایِ سهام، کلیدِ کالا برایِ commodity).
+        if not qty or qty <= 0:
+            raise AuctionError("تعداد (سهم/واحد) باید مشخص و مثبت باشه.")
+        held = _get_quantity_holding(chat_id, asset_type, asset_id, seller_uid)
+        if qty > held + 1e-9:
+            raise AuctionError(f"فقط {held:.0f} واحد/سهم داری.")
+        _set_quantity_holding(chat_id, asset_type, asset_id, seller_uid, held - qty)  # Escrow
+        item = {"qty": qty}
+        label = _quantity_label(asset_type, asset_id, qty)
+        asset_ref = asset_id
+    else:
+        adapter = _adapter(asset_type)
+        owned_list = adapter.owned(chat_id, seller_uid)
+        item = next((it for it in owned_list if it.get("id") == asset_id), None)
+        if item is None:
+            raise AuctionError("این دارایی پیدا نشد (مطمئن شو شناسه درسته و مالکشی).")
+        owned_list.remove(item)  # Escrow: تا پایانِ مزایده دیگه جزوِ دارایی‌های فروشنده نیست
+        label = _asset_label(asset_type, item)
 
     auction_id = _next_auction_id[chat_id] + 1
     _next_auction_id[chat_id] = auction_id
@@ -153,7 +201,8 @@ def create_auction(chat_id: int, seller_uid: int, asset_type: str, asset_id: int
         "seller_uid": seller_uid,
         "asset_type": asset_type,
         "asset": item,
-        "label": _asset_label(asset_type, item),
+        "asset_ref": asset_ref,
+        "label": label,
         "start_price": start_price,
         "current_bid": 0,
         "current_bidder": None,
@@ -178,8 +227,7 @@ async def cancel_auction(chat_id: int, uid: int, auction_id: int) -> dict:
             raise AuctionError("فقط فروشنده می‌تونه این مزایده رو لغو کنه.")
         if a["bids"]:
             raise AuctionError("چون قبلاً پیشنهاد ثبت شده، دیگه نمی‌شه لغو کرد؛ صبر کن تمام بشه.")
-        adapter = _adapter(a["asset_type"])
-        adapter.owned(chat_id, uid).append(a["asset"])
+        _return_asset_to(chat_id, a, uid)
         a["status"] = "cancelled"
         return a
 
@@ -187,6 +235,21 @@ async def cancel_auction(chat_id: int, uid: int, auction_id: int) -> dict:
 # ---------------------------------------------------------------------------
 # 💰 ثبتِ پیشنهاد (با رزروِ واقعیِ موجودی)
 # ---------------------------------------------------------------------------
+
+def _return_asset_to(chat_id: int, a: dict, uid: int) -> None:
+    """آیتم/مقدارِ یه مزایده رو به یه کاربر برمی‌گردونه - هم برایِ لغو، هم
+    برایِ Settleِ بدونِ برنده (فروشنده پس می‌گیره) و هم با برنده (برنده
+    می‌گیره) استفاده می‌شه."""
+    if a["asset_type"] in _QUANTITY_ASSET_TYPES:
+        current = _get_quantity_holding(chat_id, a["asset_type"], a["asset_ref"], uid)
+        _set_quantity_holding(chat_id, a["asset_type"], a["asset_ref"], uid, current + a["asset"]["qty"])
+    else:
+        adapter = _adapter(a["asset_type"])
+        owned_list = adapter.owned(chat_id, uid)
+        asset = a["asset"]
+        asset["id"] = _assign_fresh_id(owned_list)
+        owned_list.append(asset)
+
 
 def min_next_bid(a: dict) -> int:
     if a["current_bid"] <= 0:
@@ -245,15 +308,10 @@ async def _settle_if_expired(chat_id: int, auction_id: int) -> None:
             chat_id, a["seller_uid"], a["current_bid"], kind="auction_sale",
             note=f"فروشِ مزایده‌ایِ {a['label']} (#{a['id']})",
         )
-        adapter = _adapter(a["asset_type"])
-        winner_list = adapter.owned(chat_id, winner_uid)
-        asset = a["asset"]
-        asset["id"] = _assign_fresh_id(winner_list)
-        winner_list.append(asset)
+        _return_asset_to(chat_id, a, winner_uid)
         a["status"] = "ended_sold"
     else:
-        adapter = _adapter(a["asset_type"])
-        adapter.owned(chat_id, a["seller_uid"]).append(a["asset"])
+        _return_asset_to(chat_id, a, a["seller_uid"])
         a["status"] = "ended_unsold"
 
 
@@ -354,6 +412,8 @@ _ASSET_TYPE_ALIASES = {
     "ملک": "property", "خونه": "property", "خانه": "property", "property": "property",
     "خودرو": "vehicle", "ماشین": "vehicle", "vehicle": "vehicle",
     "کسبوکار": "business", "کسب‌وکار": "business", "business": "business",
+    "سهام": "stock", "stock": "stock",
+    "کالا": "commodity", "commodity": "commodity",
 }
 
 
@@ -376,7 +436,9 @@ async def auctions_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def create_auction_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """مزایده [نوع: ملک/خودرو/کسب‌وکار] [شناسه] [قیمت پایه] [مدت دقیقه] / /auction"""
+    """مزایده [نوع: ملک/خودرو/کسب‌وکار/سهام/کالا] [شناسه] [قیمت پایه] [مدت دقیقه] [تعداد؟] / /auction
+    برایِ سهام، شناسه = آیدیِ شرکت؛ برایِ کالا، شناسه = کلیدِ کالا (مثلِ food)؛
+    «تعداد» فقط برایِ سهام/کالا لازمه (پیش‌فرض ۱)."""
     host = _host()
     message = update.effective_message
     chat = _group_only_or_none(update)
@@ -390,23 +452,32 @@ async def create_auction_command(update: Update, context: ContextTypes.DEFAULT_T
     args = context.args or []
     if len(args) < 4:
         await message.reply_text(
-            "استفاده: «مزایده [ملک|خودرو|کسب‌وکار] [شناسه] [قیمتِ پایه] [مدت به دقیقه]»"
+            "استفاده: «مزایده [ملک|خودرو|کسب‌وکار|سهام|کالا] [شناسه] [قیمتِ پایه] [مدت به دقیقه] [تعداد؟]»"
         )
         return
     asset_type = _resolve_asset_type(args[0])
     if not asset_type:
-        await message.reply_text("نوعِ دارایی باید یکی از این‌ها باشه: ملک، خودرو، کسب‌وکار.")
+        await message.reply_text("نوعِ دارایی باید یکی از این‌ها باشه: ملک، خودرو، کسب‌وکار، سهام، کالا.")
         return
     try:
-        asset_id = int(args[1])
+        asset_id = int(args[1]) if asset_type != "commodity" else args[1].strip()
         start_price = int(args[2].replace(",", ""))
         duration = int(args[3])
     except ValueError:
         await message.reply_text("شناسه/قیمت/مدت نامعتبره.")
         return
+    qty = None
+    if asset_type in _QUANTITY_ASSET_TYPES:
+        qty = 1
+        if len(args) >= 5:
+            try:
+                qty = int(args[4])
+            except ValueError:
+                await message.reply_text("تعداد نامعتبره.")
+                return
     uid = update.effective_user.id
     try:
-        a = create_auction(chat.id, uid, asset_type, asset_id, start_price, duration)
+        a = create_auction(chat.id, uid, asset_type, asset_id, start_price, duration, qty=qty)
     except AuctionError as e:
         await message.reply_text(f"❌ {e}")
         return

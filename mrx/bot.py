@@ -8188,6 +8188,7 @@ PERSIAN_COMMAND_ALIASES = {
     "قرارداد تأمین کالا": economy_trade.offer_contract_command,
     "قبول قرارداد": economy_trade.accept_contract_command,
     "قراردادهای من": economy_trade.my_contracts_command,
+    "تحویل قرارداد": economy_trade.deliver_contract_command,
 
     # 🤝 شراکت (economy_partnership) — فاز ۹ V18
     "شراکت در کسب‌وکار": economy_partnership.propose_partnership_command,
@@ -8623,6 +8624,7 @@ def main():
     app.add_handler(CommandHandler("offercontract", economy_trade.offer_contract_command))
     app.add_handler(CommandHandler("acceptcontract", economy_trade.accept_contract_command))
     app.add_handler(CommandHandler("mycontracts", economy_trade.my_contracts_command))
+    app.add_handler(CommandHandler("delivercontract", economy_trade.deliver_contract_command))
     app.add_handler(CommandHandler("proposepartnership", economy_partnership.propose_partnership_command))
     app.add_handler(CommandHandler("acceptpartnership", economy_partnership.accept_partnership_command))
     app.add_handler(CommandHandler("rejectpartnership", economy_partnership.reject_partnership_command))

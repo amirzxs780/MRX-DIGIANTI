@@ -157,13 +157,18 @@ def _active_offer_count(chat_id: int, seller_uid: int) -> int:
 
 
 def offer_contract(chat_id: int, seller_uid: int, buyer_uid: int,
-                    key: str, qty: int, unit_price: int) -> dict:
+                    key: str, qty: int, unit_price: int, delivery_minutes: int = 0) -> dict:
     if key not in _commodities():
         raise TradeError(f"کالایِ ناشناخته: {key}")
     if qty <= 0 or unit_price <= 0:
         raise TradeError("تعداد و قیمت باید مثبت باشن.")
     if seller_uid == buyer_uid:
         raise TradeError("نمی‌تونی به خودت قرارداد پیشنهاد بدی.")
+    if delivery_minutes < 0:
+        raise TradeError("زمانِ تحویل نمی‌تونه منفی باشه.")
+    max_delivery = getattr(config, "TRADE_MAX_DELIVERY_MINUTES", 10080)
+    if delivery_minutes > max_delivery:
+        raise TradeError(f"زمانِ تحویل نمی‌تونه از {max_delivery} دقیقه بیشتر باشه.")
     max_active = getattr(config, "TRADE_CONTRACT_MAX_ACTIVE", 5)
     if _active_offer_count(chat_id, seller_uid) >= max_active:
         raise TradeError(f"حداکثر {max_active} قراردادِ پیشنهادیِ هم‌زمان مجازه.")
@@ -179,6 +184,7 @@ def offer_contract(chat_id: int, seller_uid: int, buyer_uid: int,
     contract = {
         "id": contract_id, "seller_uid": seller_uid, "buyer_uid": buyer_uid,
         "commodity_key": key, "qty": qty, "unit_price": unit_price,
+        "delivery_minutes": delivery_minutes, "delivery_ts": None,
         "status": "offered", "created_ts": time.time(),
     }
     _contracts[chat_id][contract_id] = contract
@@ -197,15 +203,53 @@ async def accept_contract(chat_id: int, buyer_uid: int, contract_id: int) -> dic
         chat_id, buyer_uid, total, kind="OTHER",
         note=f"خریدِ قراردادیِ {c['qty']} واحد {_commodities()[c['commodity_key']]['name']}",
     )
-    _holdings[chat_id][buyer_uid][c["commodity_key"]] = (
-        _holdings[chat_id][buyer_uid].get(c["commodity_key"], 0.0) + c["qty"]
-    )
     await economy_core.add_coins(
         chat_id, c["seller_uid"], total, kind="OTHER",
         note=f"فروشِ قراردادیِ {c['qty']} واحد {_commodities()[c['commodity_key']]['name']}",
     )
-    c["status"] = "accepted"
+
+    delivery_minutes = c.get("delivery_minutes", 0)
+    if delivery_minutes and delivery_minutes > 0:
+        # فازِ۲۰ V18 — «زمانِ تحویل»ِ بخشِ۸: پول الان جابه‌جا می‌شه، ولی کالا
+        # تا رسیدنِ delivery_ts به خریدار نمی‌رسه (در راهه، نه هوا؛ قبلاً از
+        # موجودیِ فروشنده Escrow شده بود، همونجا می‌مونه تا تحویل).
+        c["delivery_ts"] = time.time() + delivery_minutes * 60
+        c["status"] = "in_transit"
+    else:
+        _holdings[chat_id][buyer_uid][c["commodity_key"]] = (
+            _holdings[chat_id][buyer_uid].get(c["commodity_key"], 0.0) + c["qty"]
+        )
+        c["status"] = "accepted"
     return c
+
+
+def deliver_contract(chat_id: int, contract_id: int) -> dict:
+    """وقتی delivery_ts رسیده باشه، کالا رو واقعاً به خریدار می‌ده. به‌صورتِ
+    Lazy هم از طریقِ deliver_due_contracts صدا زده می‌شه، هم می‌شه دستی
+    («تحویل قرارداد [شناسه]») چک کرد."""
+    c = _contracts[chat_id].get(contract_id)
+    if not c or c["status"] != "in_transit":
+        raise TradeError("این قرارداد الان در حالِ‌تحویل نیست.")
+    if time.time() < c["delivery_ts"]:
+        remaining_min = int((c["delivery_ts"] - time.time()) // 60) + 1
+        raise TradeError(f"هنوز زمانِ تحویل نرسیده؛ حدود {remaining_min} دقیقه‌ی دیگه مونده.")
+    _holdings[chat_id][c["buyer_uid"]][c["commodity_key"]] = (
+        _holdings[chat_id][c["buyer_uid"]].get(c["commodity_key"], 0.0) + c["qty"]
+    )
+    c["status"] = "delivered"
+    return c
+
+
+def deliver_due_contracts(chat_id: int) -> None:
+    """هر وقت قراردادهایِ یه گروه دیده بشن (my_contracts/offers_for_buyer)،
+    هر چیزی که زمانِ تحویلش رسیده خودکار تحویل داده می‌شه."""
+    now = time.time()
+    for c in list(_contracts[chat_id].values()):
+        if c["status"] == "in_transit" and c.get("delivery_ts") and now >= c["delivery_ts"]:
+            try:
+                deliver_contract(chat_id, c["id"])
+            except TradeError:
+                pass
 
 
 def cancel_contract(chat_id: int, uid: int, contract_id: int) -> dict:
@@ -222,10 +266,12 @@ def cancel_contract(chat_id: int, uid: int, contract_id: int) -> dict:
 
 
 def offers_for_buyer(chat_id: int, buyer_uid: int) -> list[dict]:
+    deliver_due_contracts(chat_id)
     return [c for c in _contracts[chat_id].values() if c["buyer_uid"] == buyer_uid and c["status"] == "offered"]
 
 
 def my_contracts(chat_id: int, uid: int) -> list[dict]:
+    deliver_due_contracts(chat_id)
     return [c for c in _contracts[chat_id].values() if c["seller_uid"] == uid or c["buyer_uid"] == uid]
 
 
@@ -254,7 +300,13 @@ def format_offers_text(chat_id: int, uid: int) -> str:
     for c in offers:
         name = _commodities().get(c["commodity_key"], {}).get("name", c["commodity_key"])
         total = c["qty"] * c["unit_price"]
-        lines.append(f"#{c['id']} {c['qty']:.0f} واحد {name} به قیمتِ واحدِ {c['unit_price']:,} (مجموع: {total:,})")
+        delivery_note = (
+            f" — تحویل در {c['delivery_minutes']} دقیقه پس از قبول" if c.get("delivery_minutes", 0) > 0 else ""
+        )
+        lines.append(
+            f"#{c['id']} {c['qty']:.0f} واحد {name} به قیمتِ واحدِ {c['unit_price']:,} "
+            f"(مجموع: {total:,}){delivery_note}"
+        )
     lines.append("")
     lines.append("قبول: «قبول قرارداد [شناسه]»")
     return "\n".join(lines)
@@ -349,7 +401,7 @@ async def holdings_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def offer_contract_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """قرارداد تامین کالا [ریپلای یا @یوزرنیم] [کالا] [تعداد] [قیمت واحد]"""
+    """قرارداد تامین کالا [ریپلای یا @یوزرنیم] [کالا] [تعداد] [قیمت واحد] [زمان تحویل به‌دقیقه؟]"""
     host = _host()
     message = update.effective_message
     chat = _group_only_or_none(update)
@@ -359,12 +411,14 @@ async def offer_contract_command(update: Update, context: ContextTypes.DEFAULT_T
     if not message.reply_to_message:
         await message.reply_text(
             "برایِ پیشنهادِ قرارداد، رویِ پیامِ طرفِ‌مقابل Reply کن و بنویس: "
-            "«قرارداد تامین کالا [کالا] [تعداد] [قیمتِ واحد]»"
+            "«قرارداد تامین کالا [کالا] [تعداد] [قیمتِ واحد] [زمانِ تحویل به‌دقیقه؟]»"
         )
         return
     args = context.args or []
     if len(args) < 3:
-        await message.reply_text("استفاده: (با Reply) «قرارداد تامین کالا [کالا] [تعداد] [قیمتِ واحد]»")
+        await message.reply_text(
+            "استفاده: (با Reply) «قرارداد تامین کالا [کالا] [تعداد] [قیمتِ واحد] [زمانِ تحویل به‌دقیقه؟]»"
+        )
         return
     key = args[0].strip()
     try:
@@ -373,16 +427,24 @@ async def offer_contract_command(update: Update, context: ContextTypes.DEFAULT_T
     except ValueError:
         await message.reply_text("تعداد/قیمت نامعتبره.")
         return
+    delivery_minutes = 0
+    if len(args) >= 4:
+        try:
+            delivery_minutes = int(args[3])
+        except ValueError:
+            await message.reply_text("زمانِ تحویل نامعتبره.")
+            return
     seller_uid = update.effective_user.id
     buyer_uid = message.reply_to_message.from_user.id
     try:
-        c = offer_contract(chat.id, seller_uid, buyer_uid, key, qty, unit_price)
+        c = offer_contract(chat.id, seller_uid, buyer_uid, key, qty, unit_price, delivery_minutes=delivery_minutes)
     except TradeError as e:
         await message.reply_text(f"❌ {e}")
         return
+    delivery_note = f" — تحویل در {delivery_minutes} دقیقه پس از قبول" if delivery_minutes > 0 else " — تحویلِ فوری"
     await message.reply_text(
         f"📜 قراردادِ #{c['id']} پیشنهاد شد: {qty} واحد به قیمتِ واحدِ {unit_price:,} "
-        f"(مجموع: {qty*unit_price:,}). طرفِ‌مقابل با «قبول قرارداد {c['id']}» می‌تونه قبول کنه."
+        f"(مجموع: {qty*unit_price:,}){delivery_note}. طرفِ‌مقابل با «قبول قرارداد {c['id']}» می‌تونه قبول کنه."
     )
     await host.save_state()
 
@@ -410,7 +472,41 @@ async def accept_contract_command(update: Update, context: ContextTypes.DEFAULT_
     except (TradeError, economy_core.InsufficientFundsError) as e:
         await message.reply_text(f"❌ {e}")
         return
-    await message.reply_text(f"✅ قراردادِ #{c['id']} قبول شد. {c['qty']:.0f} واحد کالا به موجودیت اضافه شد.")
+    if c["status"] == "in_transit":
+        delivery_minutes = c.get("delivery_minutes", 0)
+        await message.reply_text(
+            f"✅ قراردادِ #{c['id']} قبول شد. پول پرداخت شد؛ {c['qty']:.0f} واحد کالا تا {delivery_minutes} "
+            f"دقیقه‌ی دیگه تحویل داده می‌شه (با «تحویل قرارداد {c['id']}» می‌تونی چکش کنی)."
+        )
+    else:
+        await message.reply_text(f"✅ قراردادِ #{c['id']} قبول شد. {c['qty']:.0f} واحد کالا به موجودیت اضافه شد.")
+    await host.save_state()
+
+
+async def deliver_contract_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """تحویل قرارداد [شناسه] / /delivercontract <id> — چکِ دستیِ تحویل (یا
+    خودکار موقعِ دیدنِ «قراردادهای من»)."""
+    host = _host()
+    message = update.effective_message
+    chat = _group_only_or_none(update)
+    if not chat:
+        await message.reply_text("این دستور فقط توی گروه کار می‌کنه.")
+        return
+    args = context.args or []
+    if not args:
+        await message.reply_text("استفاده: «تحویل قرارداد [شناسه]»")
+        return
+    try:
+        contract_id = int(args[0])
+    except ValueError:
+        await message.reply_text("شناسه نامعتبره.")
+        return
+    try:
+        c = deliver_contract(chat.id, contract_id)
+    except TradeError as e:
+        await message.reply_text(f"⏳ {e}")
+        return
+    await message.reply_text(f"📦 قراردادِ #{c['id']} تحویل داده شد. {c['qty']:.0f} واحد به موجودیِ خریدار اضافه شد.")
     await host.save_state()
 
 

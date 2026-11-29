@@ -2481,7 +2481,7 @@ ECONOMY_AUCTION_STATE_FILE = "economy_auction_state.json"
 
 # انواعِ دارایی‌ای که فعلاً می‌شه مزایده کرد (طبقِ Adapterهای پیاده‌شده در
 # economy_auction.py). کالا/سهام در فازهای بعدی اضافه می‌شن.
-AUCTION_ASSET_TYPES = {"property", "vehicle", "business"}
+AUCTION_ASSET_TYPES = {"property", "vehicle", "business", "stock", "commodity"}  # فاز ۲۰ V18
 
 AUCTION_MIN_DURATION_MINUTES = 10
 AUCTION_MAX_DURATION_MINUTES = 1440          # حداکثر ۲۴ ساعت
@@ -2622,6 +2622,7 @@ ECONOMY_TRADE_STATE_FILE = "economy_trade_state.json"
 TRADE_BULK_FEE_PERCENT = 0.02    # هزینه‌ی حمل‌ونقل/انبارداریِ هر معامله‌ی عمده
 TRADE_MIN_BULK_QTY = 10          # حداقل تعداد برای ثبت به‌عنوانِ «عمده»
 TRADE_CONTRACT_MAX_ACTIVE = 5    # حداکثر قراردادِ پیشنهادیِ فعال (به‌عنوانِ فروشنده) برایِ هر کاربر
+TRADE_MAX_DELIVERY_MINUTES = 10080  # فازِ۲۰ V18 — حداکثرِ «زمانِ تحویل»ِ یه قرارداد (۷ روز)
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 🤝 DIGNANTI V18 — فاز ۹ (قراردادهای شراکت): economy_partnership
