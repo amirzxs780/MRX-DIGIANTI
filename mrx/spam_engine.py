@@ -38,6 +38,7 @@ from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes
 
 import config
+import log_engine
 
 logger = logging.getLogger("spam_engine")
 
@@ -641,11 +642,18 @@ async def _apply_action(context, chat_id, user_id, display_name, actions, mute_m
             await _log_to_moderation_engine(chat_id, user_id, "ban", reason, None)
 
     _log_security(chat_id, user_id, "+".join(actions), reason)
+    p = get_profile(chat_id, user_id)
     await _safe_call(
-        lambda: host._log_admin_action(
+        lambda: log_engine.log_event(
             context, chat_id,
-            f"🛡 Anti-Spam Engine\n👤 {display_name}\n📝 {reason}\n⚡ اکشن: {'+'.join(actions)}"
-            + (" (🧪 تست - اجرا نشد)" if dry else ""),
+            title="تخلف شناسایی‌شده توسط Anti-Spam Engine", emoji="🛡",
+            target=log_engine.Entity(user_id, display_name),
+            details={
+                "دلیل": reason,
+                "اکشن اعمال‌شده": "+".join(actions) or "—",
+                "مجموع تخلفات این کاربر": p.get("violation_count"),
+                "حالت تست": "بله (اکشن واقعی اجرا نشد)" if dry else None,
+            },
         ),
         "لاگ ادمین اسپم",
     )
@@ -982,8 +990,11 @@ async def captcha_callback_handler(update, context: ContextTypes.DEFAULT_TYPE):
             await host._send_welcome_message(context, chat_id, update.effective_user, pending.get("invite_link_name"))
         host._join_leave_stats[chat_id]["joins"] += 1
         await _safe_call(
-            lambda: host._log_admin_action(
-                context, chat_id, f"✅ کپچا با موفقیت رد شد: {update.effective_user.first_name or target_id}"
+            lambda: log_engine.log_event(
+                context, chat_id,
+                title="عبور موفق از کپچا", emoji="✅",
+                target=update.effective_user,
+                details={"تلاش‌های مصرف‌شده": pending.get("attempts", 0)},
             ),
             "لاگ کپچا",
         )
@@ -1039,7 +1050,12 @@ async def _apply_captcha_failure_action(context, chat_id, user_id, display_name,
 
     _log_security(chat_id, user_id, action, "شکست کپچا (تعداد تلاش تموم شد)")
     await _safe_call(
-        lambda: host._log_admin_action(context, chat_id, f"🔐 شکست کپچا\n👤 {display_name}\n⚡ اکشن: {action}"),
+        lambda: log_engine.log_event(
+            context, chat_id,
+            title="شکست در کپچا (تعداد تلاش تمام شد)", emoji="🔐",
+            target=log_engine.Entity(user_id, display_name),
+            details={"اکشن اعمال‌شده": action},
+        ),
         "لاگ شکست کپچا",
     )
 
@@ -1158,7 +1174,15 @@ async def enter_raid_mode(chat_id: int, context, risk: int, label: str):
             "پیام هشدار رید",
         )
         await _safe_call(
-            lambda: host._log_admin_action(context, chat_id, f"🚨 رید شناسایی شد — ریسک: {label} ({risk}/100)"),
+            lambda: log_engine.log_event(
+                context, chat_id,
+                title="حمله‌ی رید شناسایی شد (موتور ریسک ۲.۰)", emoji="🚨",
+                details={
+                    "سطح خطر": f"{label} ({risk}/100)",
+                    "مدت سخت‌گیریِ خودکار": f"{duration} دقیقه",
+                    "اقدامات فعال‌شده": "کپچا + ضدتبلیغ + محافظت عضو جدید + قفل لینک",
+                },
+            ),
             "لاگ رید",
         )
     await host.save_state()

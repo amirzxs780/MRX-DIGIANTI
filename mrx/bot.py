@@ -1196,7 +1196,13 @@ async def welcome_new_member(update: Update, context: ContextTypes.DEFAULT_TYPE)
                 await context.bot.send_message(chat_id=chat_id, text=text)
             except Exception as e:
                 logger.warning(f"فرستادن پیام ورود ربات ناموفق بود: {e}")
-        await _log_admin_action(context, chat_id, f"🤖 ورود ربات: {user.first_name or user.id} (آیدی {user.id})")
+        asyncio.create_task(
+            log_engine.log_event(
+                context, chat_id,
+                title="ورود یک ربات به گروه", emoji="🤖",
+                target=user,
+            )
+        )
         return
 
     name = user.first_name or user.username or "دوست عزیز"
@@ -1216,8 +1222,14 @@ async def welcome_new_member(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await _send_welcome_message(context, chat_id, user, invite_link_name)
 
     _join_leave_stats[chat_id]["joins"] += 1
-    link_note = f" | از طریق لینک دعوت: {invite_link_name}" if invite_link_name else ""
-    await _log_admin_action(context, chat_id, f"👋 ورود: {name} (آیدی {user.id}){link_note}")
+    asyncio.create_task(
+        log_engine.log_event(
+            context, chat_id,
+            title="ورود عضو جدید", emoji="👋",
+            target=user,
+            details={"لینک دعوت": invite_link_name},
+        )
+    )
 
 
 async def member_left_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1284,11 +1296,13 @@ async def member_left_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     if is_kicked:
         _join_leave_stats[chat_id]["kicks"] += 1
         template = random.choice(_get_theme(chat_id)["leave_kicked"])
-        event_label = "👢 اخراج/بن"
+        event_label = "اخراج/بن توسط ادمین"
+        event_emoji = "👢"
     else:
         _join_leave_stats[chat_id]["leaves"] += 1
         template = _custom_leave_text.get(chat_id) or random.choice(_get_theme(chat_id)["leave_self"])
-        event_label = "🚪 خروج خودخواسته"
+        event_label = "خروج خودخواسته"
+        event_emoji = "🚪"
 
     if settings.get("leave_enabled", False):
         text = _safe_format(template, data)
@@ -1297,7 +1311,21 @@ async def member_left_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
         except Exception as e:
             logger.warning(f"ارسال پیام ترک گروه ناموفق بود: {e}")
 
-    await _log_admin_action(context, chat_id, f"{event_label}: {data['full_name']} (آیدی {user.id})")
+    # actor فقط وقتی پر می‌شه که یه نفرِ دیگه (نه خودِ کاربر) باعثِ این خروج شده باشه؛
+    # تلگرام برای خروجِ خودخواسته معمولاً from_user رو خودِ کاربر می‌فرسته یا اصلاً نمی‌فرسته.
+    log_actor = actor if (actor is not None and actor.id != user.id) else None
+    asyncio.create_task(
+        log_engine.log_event(
+            context, chat_id,
+            title=event_label, emoji=event_emoji,
+            target=user,
+            actor=log_actor,
+            details={
+                "مدت حضور در گروه": _format_duration_fa(now_ts - join_ts) if join_ts else None,
+                "تعداد اعضای فعلی گروه": member_count,
+            },
+        )
+    )
 
 
 async def _bot_membership_changed(update: Update, context: ContextTypes.DEFAULT_TYPE):
