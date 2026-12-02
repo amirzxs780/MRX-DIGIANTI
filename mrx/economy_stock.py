@@ -474,7 +474,7 @@ async def stocks_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_stock"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_stock"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_stock")
         return
     await message.reply_text(format_exchange_text(chat.id))
 
@@ -489,7 +489,7 @@ async def ipo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_stock"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_stock"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_stock")
         return
     args = context.args or []
     if not args:
@@ -524,7 +524,7 @@ async def buy_stock_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_stock"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_stock"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_stock")
         return
     args = context.args or []
     if len(args) < 2:
@@ -558,7 +558,7 @@ async def sell_stock_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_stock"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_stock"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_stock")
         return
     args = context.args or []
     if len(args) < 2:

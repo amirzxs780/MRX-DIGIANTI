@@ -68,7 +68,7 @@ async def _run_contract(update: Update, contract_key: str) -> None:
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_underground"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_underground"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_underground")
         return
 
     contract = CONTRACTS[contract_key]

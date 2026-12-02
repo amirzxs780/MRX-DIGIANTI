@@ -128,7 +128,7 @@ async def dice_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_games"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_games"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_games")
         return
     uid = update.effective_user.id
     # 🧠 فاز ۹: Anti-Abuse سراسری
@@ -188,7 +188,7 @@ async def coinflip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_games"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_games"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_games")
         return
     uid = update.effective_user.id
     args = context.args or []
@@ -239,7 +239,7 @@ async def guess_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_games"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_games"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_games")
         return
     uid = update.effective_user.id
     args = context.args or []
@@ -318,7 +318,7 @@ async def xo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_games"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_games"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_games")
         return
 
     uid = update.effective_user.id
@@ -436,7 +436,7 @@ async def quiz_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_games"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_games"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_games")
         return
     uid = update.effective_user.id
     try:

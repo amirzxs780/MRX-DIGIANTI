@@ -196,7 +196,7 @@ async def property_types_command(update: Update, context: ContextTypes.DEFAULT_T
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_property"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_property"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_property")
         return
 
     uid = update.effective_user.id
@@ -233,7 +233,7 @@ async def buy_property_command(update: Update, context: ContextTypes.DEFAULT_TYP
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_property"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_property"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_property")
         return
 
     args = context.args or []
@@ -611,7 +611,7 @@ async def buy_furniture_command(update: Update, context: ContextTypes.DEFAULT_TY
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_property"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_property"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_property")
         return
     args = context.args or []
     if len(args) < 2:
@@ -743,7 +743,7 @@ async def my_property_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_property"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_property"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_property")
         return
 
     uid = update.effective_user.id

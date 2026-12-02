@@ -288,7 +288,7 @@ async def bank_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_bank"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_bank"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_bank")
         return
 
     uid = update.effective_user.id
@@ -343,7 +343,7 @@ async def deposit_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_bank"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_bank"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_bank")
         return
 
     uid = update.effective_user.id
@@ -383,7 +383,7 @@ async def long_deposit_command(update: Update, context: ContextTypes.DEFAULT_TYP
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_bank"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_bank"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_bank")
         return
 
     uid = update.effective_user.id
@@ -508,7 +508,7 @@ async def withdraw_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_bank"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_bank"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_bank")
         return
 
     uid = update.effective_user.id
@@ -636,7 +636,7 @@ async def take_loan_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_bank"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_bank"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_bank")
         return
 
     uid = update.effective_user.id

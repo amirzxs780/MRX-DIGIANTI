@@ -430,7 +430,7 @@ async def auctions_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_auction"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_auction"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_auction")
         return
     await message.reply_text(await format_active_text(chat.id))
 
@@ -447,7 +447,7 @@ async def create_auction_command(update: Update, context: ContextTypes.DEFAULT_T
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_auction"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_auction"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_auction")
         return
     args = context.args or []
     if len(args) < 4:
@@ -498,7 +498,7 @@ async def bid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_auction"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_auction"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_auction")
         return
     args = context.args or []
     if len(args) < 2:

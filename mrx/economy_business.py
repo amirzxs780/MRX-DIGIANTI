@@ -343,7 +343,7 @@ async def business_types_command(update: Update, context: ContextTypes.DEFAULT_T
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_business"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_business"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_business")
         return
     uid = update.effective_user.id
     lines = ["🏢 انواع کسب‌وکار قابل‌خرید:", ""]
@@ -377,7 +377,7 @@ async def buy_business_command(update: Update, context: ContextTypes.DEFAULT_TYP
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_business"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_business"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_business")
         return
     args = context.args or []
     if not args:

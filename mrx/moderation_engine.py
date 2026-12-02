@@ -565,11 +565,12 @@ def warn_count(chat_id, user_id) -> int:
 
 async def mute(context, chat_id, user_id, display_name, *, duration_seconds=None, reason="",
                 admin_id=None, admin_name=None, source="MANUAL", message=None) -> dict:
-    if duration_seconds is None:
-        rec = _user_record(chat_id, user_id)
-        ladder = getattr(config, "MODERATION_MUTE_LADDER_MINUTES", [30])
-        idx = min(rec["mute_total"], len(ladder) - 1)
-        duration_seconds = ladder[idx] * 60
+    """🐛 باگِ رفع‌شده: duration_seconds=None قبلاً یعنی «میوتِ پلکانیِ خودکار» (طبق
+    config.MODERATION_MUTE_LADDER_MINUTES = [5, 30, 120, 720, 1440] دقیقه، بسته به
+    تعداد میوتِ قبلیِ همون کاربر) - یعنی یه ادمین که هیچ مدتی مشخص نمی‌کرد (چون
+    می‌خواست میوتِ دائم بزنه، دقیقاً مثلِ ‎/ban بدونِ مدت)، به‌جاش و بدونِ هیچ
+    هشداری یه میوتِ موقتِ ۵ دقیقه‌ایِ غافلگیرکننده می‌گرفت. حالا دقیقاً مثلِ
+    ban(): duration_seconds=None یعنی میوتِ دائم (تا وقتی یه ادمین خودش آن‌میوت کنه)."""
     return await punish(context, chat_id, user_id, display_name, "mute",
                          reason=reason, admin_id=admin_id, admin_name=admin_name,
                          source=source, duration_seconds=duration_seconds, message=message)

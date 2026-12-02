@@ -197,7 +197,7 @@ async def market_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_market")
         return
 
     _ensure_ticked(chat.id)
@@ -308,7 +308,7 @@ async def buy_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_market")
         return
     if is_frozen(chat.id):
         await message.reply_text("⛔ معاملاتِ بازار موقتاً توسطِ ادمین متوقف شده.")
@@ -368,7 +368,7 @@ async def sell_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_market")
         return
     if is_frozen(chat.id):
         await message.reply_text("⛔ معاملاتِ بازار موقتاً توسطِ ادمین متوقف شده.")
@@ -456,7 +456,7 @@ async def trade_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_market"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_market"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_market")
         return
     if is_frozen(chat.id):
         await message.reply_text("⛔ معاملاتِ بازار موقتاً توسطِ ادمین متوقف شده.")

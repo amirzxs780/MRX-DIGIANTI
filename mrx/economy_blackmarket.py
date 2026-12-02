@@ -86,7 +86,7 @@ async def blackmarket_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_blackmarket"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_blackmarket"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_blackmarket")
         return
 
     rec = _ensure_rotation(chat.id)
@@ -116,7 +116,7 @@ async def buy_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_blackmarket"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_blackmarket"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_blackmarket")
         return
 
     args = context.args or []
@@ -225,7 +225,7 @@ async def auction_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_blackmarket"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_blackmarket"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_blackmarket")
         return
 
     result_text = _resolve_auction_if_expired(chat.id)

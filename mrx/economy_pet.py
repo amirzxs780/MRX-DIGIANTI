@@ -158,7 +158,7 @@ async def pets_list_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_pet"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_pet"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_pet")
         return
     lines = ["🐾 انواع پت قابل‌خرید:", ""]
     for key, info in SPECIES.items():
@@ -181,7 +181,7 @@ async def buy_pet_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_pet"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_pet"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_pet")
         return
 
     uid = update.effective_user.id
@@ -479,7 +479,7 @@ async def fight_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_pet"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_pet"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_pet")
         return
 
     uid = update.effective_user.id

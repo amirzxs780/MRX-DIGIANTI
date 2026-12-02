@@ -134,7 +134,7 @@ async def city_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_city"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_city"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_city")
         return
 
     uid = update.effective_user.id
@@ -177,7 +177,7 @@ async def build_city_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_city"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_city"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_city")
         return
 
     uid = update.effective_user.id
@@ -242,7 +242,7 @@ async def buildings_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_city"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_city"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_city")
         return
 
     uid = update.effective_user.id

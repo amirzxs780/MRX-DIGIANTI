@@ -216,7 +216,7 @@ async def jobs_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_jobs"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_jobs"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_jobs")
         return
 
     uid = update.effective_user.id
@@ -245,7 +245,7 @@ async def job_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_jobs"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_jobs"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_jobs")
         return
 
     uid = update.effective_user.id
@@ -290,7 +290,7 @@ async def choosejob_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_jobs"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_jobs"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_jobs")
         return
 
     args = context.args or []
@@ -397,7 +397,7 @@ async def work_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_jobs"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_jobs"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_jobs")
         return
 
     uid = update.effective_user.id
@@ -622,7 +622,7 @@ async def salary_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     import economy_admin
     if not economy_admin.module_enabled(chat.id, "economy_module_jobs"):
-        await message.reply_text(economy_admin.module_off_message(chat.id, "economy_module_jobs"))
+        await economy_admin.notify_module_off(message, chat.id, "economy_module_jobs")
         return
 
     uid = update.effective_user.id

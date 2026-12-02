@@ -1651,13 +1651,16 @@ def _match_trigger_with_duration(text: str, words: set):
 
 async def friend_enemy_control_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """با ریپلای زدن کلمات کلیدی روی پیام یه کاربر، اونو دوست/دشمن می‌کنه.
-    (روشن/خاموش کردن ترمیناتور جدا شده و توی control_words_handler مدیریت می‌شه.)"""
+    (روشن/خاموش کردن ترمیناتور جدا شده و توی control_words_handler مدیریت می‌شه.)
+
+    🐛 باگِ رفع‌شده: این هندلر قبلاً وابسته به تنظیمِ «bot_enabled» بود (همون سوییچِ
+    عمومیِ روشن/خاموشیِ ربات که هیچ ربطی به دستورهای مدیریتی نداره - دقیقاً همون
+    باگی که توی هندلرِ قدیمیِ «سکوتِ متنی» هم بود، بالاترِ همین فایل توضیح داده شده).
+    یعنی اگه ادمین اون سوییچِ عمومی رو خاموش می‌کرد، علامت‌گذاریِ دوست/دشمن کاملاً
+    بی‌صدا از کار می‌افتاد. الان این چک حذف شده - این قابلیتِ مدیریتی همیشه کار می‌کنه."""
     message = update.effective_message
     chat = update.effective_chat
     if not message or not message.text:
-        return
-
-    if not _chat_settings[chat.id].get("bot_enabled", False):
         return
 
     text = message.text.strip()
@@ -4347,8 +4350,9 @@ async def setmutetime_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def mute_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/mute <ریپلای یا آیدی یا @username> [10m|2h|7d یا دقیقه‌ی خام] [دلیل]
-    بدون مدت مشخص: میوت تصاعدی طبق config.MODERATION_MUTE_LADDER_MINUTES."""
+    """/mute «میوت» یا «سکوت» <ریپلای یا آیدی یا @username> [10m|2h|7d یا دقیقه‌ی خام] [دلیل]
+    بدون مدت مشخص: میوتِ دائم (دقیقاً مثلِ ‎/ban بدونِ مدت - قبلاً اینجا یه ladder
+    خودکار بود که بدونِ هیچ هشداری یه میوتِ ۵دقیقه‌ایِ غیرمنتظره می‌داد؛ حذف شد)."""
     if not has_permission(update.effective_user.id, "moderate"):
         await update.effective_message.reply_text("این دستور فقط برای ادمین‌های مجازه.")
         return
@@ -4359,7 +4363,8 @@ async def mute_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "استفاده (یکی از این دو روش):\n"
             "• روی پیام کاربر ریپلای بزن و بنویس ‎/mute [10m|2h|7d] [دلیل]\n"
             "• ‎/mute <آیدی عددی/@username> [10m|2h|7d] [دلیل]\n"
-            "مثال: ‎/mute 2h اسپم"
+            "مثال: ‎/mute 2h اسپم\n"
+            "بدونِ هیچ مدتی (مثلاً فقط «میوت» یا «سکوت» با ریپلای) = میوتِ دائم."
         )
         return
     if moderation_engine.is_protected(chat_id, target_id):
@@ -4946,44 +4951,26 @@ async def vip_list_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text("⭐ کاربرای ویژه:\n" + "\n".join(names))
 
 
-# ---------- سکوت زمان‌دار متنی («سکوت ۲۶» به‌جای /mute) ----------
-
-TIMED_MUTE_PATTERN = re.compile(r"^سکوت\s+(\d+)$")
-
-
-async def timed_mute_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    message = update.effective_message
-    chat = update.effective_chat
-    if not message or not message.text or chat.type not in ("group", "supergroup"):
-        return
-    if not _chat_settings[chat.id].get("bot_enabled", False):
-        return
-    m = TIMED_MUTE_PATTERN.match(message.text.strip())
-    if not m:
-        return
-    if not message.reply_to_message or not message.reply_to_message.from_user:
-        return
-    if not has_permission(update.effective_user.id, "moderate"):
-        await message.reply_text("این دستور فقط برای ادمین‌های مجازه.")
-        raise ApplicationHandlerStop
-
-    minutes = int(m.group(1))
-    target = message.reply_to_message.from_user
-    try:
-        until = int(time.time()) + minutes * 60
-        await context.bot.restrict_chat_member(
-            chat_id=chat.id,
-            user_id=target.id,
-            permissions=ChatPermissions(can_send_messages=False),
-            until_date=until,
-        )
-        _active_mutes[chat.id][target.id] = until
-        name = target.first_name or target.username or "کاربر"
-        await message.reply_text(f"🔇 {name} برای {minutes} دقیقه میوت شد.")
-        await save_state()
-    except Exception as e:
-        logger.warning(f"میوت زمان‌دار ناموفق بود: {e}")
-    raise ApplicationHandlerStop
+# ---------- سکوت/رفع سکوت (نسخه‌ی قدیمی با متنِ «سکوت ۲۶» این‌جا بود) ----------
+#
+# 🐛 بازطراحیِ کامل - ۳ باگِ جدی‌ای که این بخش قبلاً داشت:
+#   ۱) «سکوت» به‌تنهایی (بدون عدد) اصلاً تعریف نشده بود (نه توی این بخش، نه توی
+#      PERSIAN_COMMAND_ALIASES)، برای همین کاملاً بی‌صدا هیچ‌کاری نمی‌کرد - که دقیقاً
+#      همون «سکوت کار نمی‌کنه» بود. الان «سکوت» و «رفع سکوت» هم مثل بقیه‌ی دستورات
+#      (میوت/ان میوت) از طریق PERSIAN_COMMAND_ALIASES پایین همین فایل کار می‌کنن.
+#   ۲) این هندلر یه پیاده‌سازیِ کاملاً جدا و موازی از میوت بود: مستقیم خودش
+#      restrict_chat_member می‌زد، بدون چک‌کردنِ is_protected (می‌شد یه ادمین/VIP رو
+#      با تایپِ ساده‌ی «سکوت ۲۶» میوت کرد!)، بدون ثبت توی تاریخچه‌ی moderation_engine
+#      و بدون فرستادنِ لاگِ پرجزییات به کانالِ ادمین. الان «سکوت ۲۶» هم از همون مسیرِ
+#      واحدِ mute_command → moderation_engine.mute() رد می‌شه - دقیقاً مثلِ «میوت ۲۶».
+#   ۳) این هندلر وابسته به تنظیم «bot_enabled» بود (یه سوییچِ عمومیِ روشن/خاموشیِ
+#      ربات که هیچ ربطی به دستورهای مدیریتی نداره) - یعنی اگه ادمین اون سوییچِ عمومی
+#      رو خاموش می‌کرد، «سکوت ۲۶» کاملاً بی‌صدا از کار می‌افتاد ولی «/mute» و «میوت»
+#      همچنان کار می‌کردن! الان مثلِ بقیه‌ی دستورهای مدیریتی، این چک اصلاً وجود نداره
+#      - مدیریت گروه همیشه کار می‌کنه.
+#
+# (بخش «استفاده» کاملِ «سکوت»/«رفع سکوت» رو mute_command/unmute_command خودشون،
+# و الیاس‌های «سکوت»/«رفع سکوت» رو PERSIAN_COMMAND_ALIASES تأمین می‌کنن.)
 
 
 # ---------- تازه‌سازی لینک گروه ----------
@@ -5727,8 +5714,8 @@ HELP_SECTIONS = {
         "┃ ‎/addautoreply «افزودن پاسخ خودکار» <کلیدواژه> <پاسخ>\n"
         "┃ › هر کلیدواژه می‌تونه چند پاسخ داشته باشه (تصادفی انتخاب می‌شه)\n"
         "┃ ‎/removeautoreply «حذف پاسخ خودکار» <کلیدواژه>\n"
-        "┃ › روشن/خاموش کلی: «پاسخ خودکار روشن» / «پاسخ خودکار خاموش»\n"
-        "┃ ⚠️ افزودن/حذف فقط برای ادمین‌های مجاز (دسترسی «منو»)\n"
+        "┃ › روشن/خاموش کلی: از ‎/menu بخش «پاسخ‌دهی»\n"
+        "┃ ⚠️ افزودن/حذف فقط برای ادمین‌های مجاز (دسترسی از ‎/menu)\n"
         "┗━━━━━━━━━━━━━━━━━━━━━━┛"),
     "tag": ("🏷️ تگ دسته‌جمعی", False,
         "┏━━━『 🏷️ تگ دسته‌جمعی 』━━━┓\n"
@@ -5739,16 +5726,16 @@ HELP_SECTIONS = {
     "modctl": ("👮 مدیریت کاربر", True,
         "┏━━━『 👮 مدیریت کاربر 』━━━┓\n"
         "┃ ‎/warn «اخطار» • ‎/unwarn «لغو اخطار»\n"
-        "┃ ‎/resetwarnings «ریست اخطارها»\n"
+        "┃ ‎/resetwarnings «صفر کردن اخطار»\n"
         "┃ ‎/setwarnlimit «تنظیم حد اخطار» <عدد>\n"
-        "┃ ‎/setmutetime «تنظیم مدت میوت» <دقیقه>\n"
-        "┃ ‎/mute «سکوت» • ‎/unmute «رفع سکوت»\n"
-        "┃ › «سکوت ۲۶» با ریپلای\n"
-        "┃ ‎/ban «بن» • ‎/unban «رفع بن»\n"
-        "┃ ‎/clearbanlist «پاک کردن لیست بن»\n"
-        "┃ ‎/addvip «وی‌آی‌پی کن» • ‎/removevip «حذف وی‌آی‌پی»\n"
-        "┃ ‎/blacklist_add «افزودن لیست سیاه»\n"
-        "┃ ‎/blacklist_remove «حذف لیست سیاه»\n"
+        "┃ ‎/setmutetime «تنظیم زمان میوت» <دقیقه>\n"
+        "┃ ‎/mute «میوت»/«سکوت» • ‎/unmute «ان میوت»/«رفع سکوت»\n"
+        "┃ › بدون عدد = میوتِ دائم • «سکوت ۲۶» یا «میوت 2h» با ریپلای = موقت\n"
+        "┃ ‎/ban «بن» • ‎/unban «ان بن»\n"
+        "┃ ‎/clearbanlist «پاکسازی بن لیست»\n"
+        "┃ ‎/addvip «اضافه وی آی پی» • ‎/removevip «حذف وی آی پی»\n"
+        "┃ ‎/blacklist_add «اضافه بلک لیست»\n"
+        "┃ ‎/blacklist_remove «حذف بلک لیست»\n"
         "┗━━━━━━━━━━━━━━━━━━━━━━┛"),
     "adminx": ("👑 ادمین‌ها", True,
         "┏━━━『 👑 ادمین‌ها 』━━━┓\n"
@@ -5785,14 +5772,14 @@ HELP_SECTIONS = {
         "┃ ‎/captcha «کپچا» • ‎/raid «ضد ریید»\n"
         "┃ ‎/security «امنیت» • ‎/security_user «امنیت کاربر»\n"
         "┃ ‎/spamconfig «تنظیم اسپم» • ‎/spamstats «آمار اسپم»\n"
-        "┃ ‎/whitelist «لیست سفید» • ‎/spamblacklist «لیست سیاه»\n"
+        "┃ ‎/whitelist «لیست سفید» • ‎/spamblacklist «بلک لیست اسپم»\n"
         "┗━━━━━━━━━━━━━━━━━━━━━━┛"),
     "econ_admin_manual": ("🛠 پنل دستی سکه/XP", True,
         "┏━━━『 🛠 پنل ویژه ادمین 』━━━┓\n"
-        "┃ ‎/setcoins «تنظیم سکه» • ‎/addcoins «افزودن سکه»\n"
+        "┃ ‎/setcoins «تنظیم سکه» • ‎/addcoins «اضافه سکه»\n"
         "┃ ‎/setcoinsall «تنظیم سکه همه» • ‎/addcoinsall\n"
-        "┃ ‎/setxp «تنظیم XP» • ‎/addxp «افزودن XP»\n"
-        "┃ ‎/setxpall «تنظیم XP همه» • ‎/addxpall\n"
+        "┃ ‎/setxp «تنظیم ایکسپی» • ‎/addxp «اضافه ایکسپی»\n"
+        "┃ ‎/setxpall «تنظیم ایکسپی همه» • ‎/addxpall\n"
         "┃ ‎/setlevel «تنظیم لول» • ‎/setlevelall\n"
         "┃ ‎/seteco «تنظیم اقتصاد» [کلید عدد]\n"
         "┃ ‎/setshopprice «تنظیم قیمت فروشگاه» <کد> <قیمت>\n"
@@ -8056,6 +8043,11 @@ PERSIAN_COMMAND_ALIASES = {
     "صفر کردن اخطار": resetwarnings_command,
     "میوت": mute_command,
     "ان میوت": unmute_command,
+    # 🐛 بازطراحی‌شده: قبلاً «سکوت» (بدون عدد) و «رفع سکوت» اصلاً تعریف نشده بودن و
+    # کاملاً بی‌صدا هیچ‌کاری نمی‌کردن. الان هر دو عیناً هم‌معنیِ «میوت»/«ان میوت»ان
+    # (همون mute_command/unmute_command، با همون قانون: بدون عدد = میوتِ دائم).
+    "سکوت": mute_command,
+    "رفع سکوت": unmute_command,
     "بن": ban_command,
     "ان بن": unban_command,
     "ارتقا": promote_command,
@@ -8990,14 +8982,10 @@ def main():
         group=1,
     )
 
-    # سکوت زمان‌دار متنی («سکوت ۲۶»)
-    app.add_handler(
-        MessageHandler(
-            filters.TEXT & ~filters.COMMAND & filters.ChatType.GROUPS,
-            timed_mute_text_handler,
-        ),
-        group=2,
-    )
+    # 🐛 هندلرِ قدیمیِ «سکوت زمان‌دار متنی» که این‌جا بود حذف شد (بازطراحیِ کامل:
+    # توضیحِ کامل بالای تعریفِ mute_command/moderation_engine.mute). «سکوت»/«سکوت ۲۶»/
+    # «رفع سکوت» الان از طریقِ PERSIAN_COMMAND_ALIASES و control_words_handler
+    # (group=-10) کار می‌کنن، دقیقاً مثلِ «میوت»/«ان میوت».
 
     # کنترل سیستم دوست/دشمن (علامت‌گذاری با ریپلای)
     app.add_handler(
