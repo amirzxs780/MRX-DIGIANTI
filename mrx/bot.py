@@ -1063,11 +1063,24 @@ def _get_theme(chat_id: int) -> dict:
     return config.MESSAGE_THEMES.get(theme_key, config.MESSAGE_THEMES[config.DEFAULT_MESSAGE_THEME])
 
 
-def _welcome_leave_placeholders(user, extra: dict = None) -> dict:
+def _is_boxed_theme(chat_id: int) -> bool:
+    """فقط تمِ «دیجی‌انتی» (پیش‌فرض) از کاراکتر ┃ به‌عنوان قاب تزیینی دور پیام‌هاش
+    استفاده می‌کنه؛ تم‌های «مینیمال» و «پرانرژی» اصلاً قاب ندارن. این تابع برای اینه
+    که خط یوزرنیم/مدت‌حضور رو هماهنگ با سبک تمِ فعلیِ همون گروه بسازیم."""
+    return _chat_theme.get(chat_id, config.DEFAULT_MESSAGE_THEME) == "digianti"
+
+
+def _welcome_leave_placeholders(user, extra: dict = None, boxed: bool = True) -> dict:
     """جای‌گزین‌های مشترک پیام‌های ورود/خروج رو از روی اطلاعات واقعی کاربر می‌سازه.
-    اگه یوزرنیم یا اسمی در دسترس نباشه، مقدار جایگزین امن استفاده می‌شه (پیام هیچ‌وقت خراب نمی‌شه)."""
+    اگه یوزرنیم یا اسمی در دسترس نباشه، مقدار جایگزین امن استفاده می‌شه (پیام هیچ‌وقت خراب نمی‌شه).
+    🐛 فیکس ظاهری: قبلاً username_line همیشه با ┃ ساخته می‌شد، حتی برای تم‌های بدون‌قاب
+    (مینیمال/پرانرژی)، که باعث می‌شد یه ┃ تنها و بی‌ربط وسط پیام‌های اون تم‌ها ظاهر بشه.
+    حالا با boxed=False یه خط تمیزِ بدون قاب ساخته می‌شه."""
     full_name = getattr(user, "full_name", None) or user.first_name or user.username or str(user.id)
-    username_line = f"┃ 🔗 یوزرنیم: @{user.username}\n" if getattr(user, "username", None) else ""
+    if getattr(user, "username", None):
+        username_line = f"┃ 🔗 یوزرنیم: @{user.username}\n" if boxed else f"🔗 یوزرنیم: @{user.username}\n"
+    else:
+        username_line = ""
     now = _now_local()
     data = {
         "full_name": full_name,
@@ -1089,6 +1102,22 @@ async def _get_member_count_safe(context: ContextTypes.DEFAULT_TYPE, chat_id: in
     except Exception as e:
         logger.info(f"گرفتن تعداد اعضای گروه ممکن نبود (بی‌اهمیت): {e}")
         return config.MEMBER_COUNT_UNKNOWN
+
+
+async def _get_panel_member_count(context: ContextTypes.DEFAULT_TYPE, chat_id: int) -> int:
+    """🐛 فیکس باگ «آمار پنل ثابت/ناهماهنگ» (مثلاً گروه ۲۰ نفره ولی پنل ۱۸ نشون می‌داد):
+    قبلاً تعداد اعضا توی چندتا بخش پنل (هسته‌ی مدیریت، تگ‌کردن، هدر اصلی منو) از روی
+    _known_members خونده می‌شد - یه مجموعه‌ی محلی که فقط با ایونت‌های join/leave/پیام پر
+    می‌شه و هیچ‌وقت اعضایی که قبل از اضافه‌شدنِ ربات (یا قبل از ری‌استارت آخر) توی گروه
+    بودن رو نمی‌شناسه. برای همین بین بخش‌های مختلف پنل و عدد واقعی گروه ناهماهنگ می‌شد.
+    این تابع هر بار مستقیم از API تلگرام می‌پرسه، پس با باز/بسته‌کردنِ پنل همیشه عدد
+    واقعیِ لحظه‌ای برمی‌گرده - نه یه عدد کش‌شده‌ی قدیمی. اگه (به‌ندرت) API در دسترس نبود،
+    به‌جای کرش یا نمایش خالی، به تعداد شناخته‌شده‌ی محلی به‌عنوان آخرین راه‌حل برمی‌گرده."""
+    try:
+        return await context.bot.get_chat_member_count(chat_id)
+    except Exception as e:
+        logger.info(f"گرفتن تعداد زنده‌ی اعضا برای پنل ممکن نبود، فعلاً از کش محلی استفاده می‌شه: {e}")
+        return len(_known_members[chat_id])
 
 
 def _safe_format(template: str, data: dict) -> str:
@@ -1134,8 +1163,9 @@ async def _send_welcome_message(
     مخصوصِ همون حالت فرستاده می‌شه - مگر اینکه ادمین متن سفارشی ست کرده باشه."""
     member_count = await _get_member_count_safe(context, chat_id)
     theme = _get_theme(chat_id)
+    boxed = _is_boxed_theme(chat_id)
     data = _welcome_leave_placeholders(
-        user, {"member_count": member_count, "invite_link_name": invite_link_name or ""}
+        user, {"member_count": member_count, "invite_link_name": invite_link_name or ""}, boxed=boxed
     )
     custom = _custom_welcome_text.get(chat_id)
     if custom:
@@ -1190,7 +1220,7 @@ async def welcome_new_member(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if user.is_bot:
         _join_leave_stats[chat_id]["bot_joins"] += 1
         if settings.get("welcome_enabled", False):
-            data = _welcome_leave_placeholders(user)
+            data = _welcome_leave_placeholders(user, boxed=_is_boxed_theme(chat_id))
             text = _safe_format(_get_theme(chat_id)["bot_join"], data)
             try:
                 await context.bot.send_message(chat_id=chat_id, text=text)
@@ -1285,13 +1315,19 @@ async def member_left_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     actor = getattr(result, "from_user", None)
     is_kicked = new_status == ChatMemberStatus.BANNED or (actor is not None and actor.id != user.id)
 
+    boxed = _is_boxed_theme(chat_id)
     join_ts = _join_times[chat_id].pop(user.id, None)
     duration_line = ""
     if join_ts:
-        duration_line = f"┃ ⌛ مدت حضور: {_format_duration_fa(now_ts - join_ts)}\n"
+        duration_text = _format_duration_fa(now_ts - join_ts)
+        # 🐛 فیکس ظاهری: قبلاً این خط همیشه با ┃ ساخته می‌شد، حتی توی تم‌های بدون‌قاب
+        # (مینیمال/پرانرژی)، و یه ┃ تنها و بی‌ربط وسط پیام می‌افتاد.
+        duration_line = f"┃ ⌛ مدت حضور: {duration_text}\n" if boxed else f"⌛ مدت حضور: {duration_text}\n"
 
     member_count = await _get_member_count_safe(context, chat_id)
-    data = _welcome_leave_placeholders(user, {"member_count": member_count, "duration_line": duration_line})
+    data = _welcome_leave_placeholders(
+        user, {"member_count": member_count, "duration_line": duration_line}, boxed=boxed
+    )
 
     if is_kicked:
         _join_leave_stats[chat_id]["kicks"] += 1
@@ -6035,7 +6071,9 @@ def _help_top_text() -> str:
 
 
 
-def _build_category_markup(chat_id: int, cat_key: str, sub_key: str = None) -> InlineKeyboardMarkup:
+async def _build_category_markup(
+    context: ContextTypes.DEFAULT_TYPE, chat_id: int, cat_key: str, sub_key: str = None
+) -> InlineKeyboardMarkup:
     cat = config.SETTING_CATEGORIES[cat_key]
     settings = _chat_settings[chat_id]
     rows = []
@@ -6128,6 +6166,7 @@ def _build_category_markup(chat_id: int, cat_key: str, sub_key: str = None) -> I
         banned_count = len(_banned_users[chat_id])
         vip_count = len(_vip_users[chat_id])
         blacklist_count = len(_blacklist[chat_id])
+        live_members = await _get_panel_member_count(context, chat_id)
         rows.append(
             [
                 InlineKeyboardButton(f"⚠️ اخطار فعال: {active_warns} نفر", callback_data="noop"),
@@ -6143,7 +6182,7 @@ def _build_category_markup(chat_id: int, cat_key: str, sub_key: str = None) -> I
         rows.append(
             [
                 InlineKeyboardButton(f"🛑 بلاک‌لیست: {blacklist_count} مورد", callback_data="noop"),
-                InlineKeyboardButton(f"👥 اعضا: {len(_known_members[chat_id])} نفر", callback_data="noop"),
+                InlineKeyboardButton(f"👥 اعضا: {live_members} نفر", callback_data="noop"),
             ]
         )
         rows.append(
@@ -6228,10 +6267,11 @@ def _build_category_markup(chat_id: int, cat_key: str, sub_key: str = None) -> I
 
     if cat_key == "tagging":
         tag_on = "🟢 فعال" if settings.get("tag_members_enabled", False) else "⚪ غیرفعال"
+        live_members = await _get_panel_member_count(context, chat_id)
         rows.append(
             [
                 InlineKeyboardButton(f"🏷️ وضعیت تگ: {tag_on}", callback_data="noop"),
-                InlineKeyboardButton(f"👥 اعضا: {len(_known_members[chat_id])} نفر", callback_data="noop"),
+                InlineKeyboardButton(f"👥 اعضا: {live_members} نفر", callback_data="noop"),
             ]
         )
         rows.append(
@@ -6804,12 +6844,12 @@ ECON_ADMIN_HELP_TEXT = (
 )
 
 
-def _menu_header_text(chat_id: int) -> str:
+async def _menu_header_text(context: ContextTypes.DEFAULT_TYPE, chat_id: int) -> str:
     settings = _chat_settings[chat_id]
     bot_state = "🟢 ACTIVE" if settings.get("bot_enabled", False) else "🔴 OFF"
     ai_mode = config.AI_REPLY_MODE_LABELS.get(_ai_reply_mode[chat_id], _ai_reply_mode[chat_id])
     title = _chat_titles.get(chat_id, "نامشخص")
-    members = len(_known_members[chat_id])
+    members = await _get_panel_member_count(context, chat_id)
     security = _security_score(chat_id)
     return (
         "╭━━━〔 🤖 DIGIANTI 〕━━━╮\n"
@@ -7011,7 +7051,7 @@ async def menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _open_group_pickers[update.effective_user.id] = (sent.chat_id, sent.message_id)
         return
     await update.effective_message.reply_text(
-        _menu_header_text(chat.id),
+        await _menu_header_text(context, chat.id),
         reply_markup=_build_main_menu_markup(chat.id),
     )
 
@@ -7098,7 +7138,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         picked_chat_id = int(query.data.split(":", 2)[2])
         _admin_selected_chat[user.id] = picked_chat_id
         await query.answer()
-        await query.edit_message_text(_menu_header_text(picked_chat_id), reply_markup=_build_main_menu_markup(picked_chat_id))
+        await query.edit_message_text(await _menu_header_text(context, picked_chat_id), reply_markup=_build_main_menu_markup(picked_chat_id))
         return
 
     # پنل شخصی توی پیوی ربات: خروج ربات از یه گروه (افزودن خودکار ممکن نیست -
@@ -7180,7 +7220,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     if query.data == "pnd:cancel":
         _pending_panel_input.pop(user.id, None)
         await query.answer("لغو شد.")
-        await query.edit_message_text(_menu_header_text(chat_id), reply_markup=_build_main_menu_markup(chat_id))
+        await query.edit_message_text(await _menu_header_text(context, chat_id), reply_markup=_build_main_menu_markup(chat_id))
         return
 
     if query.data.startswith("ask:"):
@@ -7229,7 +7269,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
             )
             _open_group_pickers[user.id] = (query.message.chat_id, query.message.message_id)
         else:
-            await query.edit_message_text(_menu_header_text(chat_id), reply_markup=_build_main_menu_markup(chat_id))
+            await query.edit_message_text(await _menu_header_text(context, chat_id), reply_markup=_build_main_menu_markup(chat_id))
         return
 
     if query.data == "menu_help":
@@ -7367,7 +7407,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
             return
         _terminator_mode[chat_id] = "silent" if _terminator_mode[chat_id] == "active" else "active"
         await query.answer()
-        await query.edit_message_reply_markup(reply_markup=_build_category_markup(chat_id, "relationships"))
+        await query.edit_message_reply_markup(reply_markup=await _build_category_markup(context, chat_id, "relationships"))
         await save_state()
         return
 
@@ -7380,7 +7420,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         next_index = (order.index(current) + 1) % len(order) if current in order else 0
         _terminator_default_mode[chat_id] = order[next_index]
         await query.answer(config.TERMINATOR_MODE_LABELS.get(order[next_index], order[next_index]))
-        await query.edit_message_reply_markup(reply_markup=_build_category_markup(chat_id, "relationships"))
+        await query.edit_message_reply_markup(reply_markup=await _build_category_markup(context, chat_id, "relationships"))
         await save_state()
         return
 
@@ -7450,7 +7490,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         await query.answer()
         await query.edit_message_text(
             _category_header_text(chat_id, cat_key),
-            reply_markup=_build_category_markup(chat_id, cat_key),
+            reply_markup=await _build_category_markup(context, chat_id, cat_key),
         )
         return
 
@@ -7467,7 +7507,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         await query.answer()
         await query.edit_message_text(
             _category_header_text(chat_id, cat_key, sub_key),
-            reply_markup=_build_category_markup(chat_id, cat_key, sub_key),
+            reply_markup=await _build_category_markup(context, chat_id, cat_key, sub_key),
         )
         return
 
@@ -7487,7 +7527,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         )
         await query.edit_message_text(
             _category_header_text(chat_id, redraw_cat, redraw_sub),
-            reply_markup=_build_category_markup(chat_id, redraw_cat, redraw_sub),
+            reply_markup=await _build_category_markup(context, chat_id, redraw_cat, redraw_sub),
         )
         await save_state()
         return
@@ -7498,7 +7538,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         next_index = (order.index(current) + 1) % len(order) if current in order else 0
         _ai_reply_mode[chat_id] = order[next_index]
         await query.answer()
-        await query.edit_message_reply_markup(reply_markup=_build_category_markup(chat_id, "core"))
+        await query.edit_message_reply_markup(reply_markup=await _build_category_markup(context, chat_id, "core"))
         await save_state()
         return
 
@@ -7508,7 +7548,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         next_index = (order.index(current) + 1) % len(order) if current in order else 0
         _chat_theme[chat_id] = order[next_index]
         await query.answer(config.MESSAGE_THEMES[order[next_index]]["label"])
-        await query.edit_message_reply_markup(reply_markup=_build_category_markup(chat_id, "welcome"))
+        await query.edit_message_reply_markup(reply_markup=await _build_category_markup(context, chat_id, "welcome"))
         await save_state()
         return
 
@@ -7529,9 +7569,9 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     await query.answer()
     if sub_info:
         redraw_cat, redraw_sub = sub_info
-        await query.edit_message_reply_markup(reply_markup=_build_category_markup(chat_id, redraw_cat, redraw_sub))
+        await query.edit_message_reply_markup(reply_markup=await _build_category_markup(context, chat_id, redraw_cat, redraw_sub))
     elif cat_key:
-        await query.edit_message_reply_markup(reply_markup=_build_category_markup(chat_id, cat_key))
+        await query.edit_message_reply_markup(reply_markup=await _build_category_markup(context, chat_id, cat_key))
     await save_state()
 
 
