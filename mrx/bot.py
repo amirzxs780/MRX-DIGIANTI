@@ -2755,10 +2755,100 @@ def _activity_leaderboard(chat_id: int, period: str, metric: str, limit: int = N
     return totals[:limit]
 
 
+def _activity_percentile(chat_id: int, uid: int) -> int | None:
+    """درصد اعضایی که این کاربر از نظر XP ازشون جلوتره (فعال‌تر از X% اعضا).
+    اگه کاربر کمتر از ۲ نفر توی رتبه‌بندی باشه (مثلاً گروه تازه‌ساخته)، None برمی‌گرده."""
+    ranking = sorted(_xp[chat_id].items(), key=lambda kv: kv[1], reverse=True)
+    total = len(ranking)
+    if total < 2:
+        return None
+    rank = next((i + 1 for i, (u, _x) in enumerate(ranking) if u == uid), None)
+    if rank is None:
+        return None
+    return round((total - rank) / (total - 1) * 100)
+
+
+_PEAK_PERIODS = [
+    ("🌙 شب (۲۲–۶)", list(range(22, 24)) + list(range(0, 6))),
+    ("☀️ صبح (۶–۱۲)", list(range(6, 12))),
+    ("🌤 ظهر و عصر (۱۲–۱۸)", list(range(12, 18))),
+    ("🌆 غروب (۱۸–۲۲)", list(range(18, 22))),
+]
+
+
+def _peak_activity_period(chat_id: int, uid: int) -> str | None:
+    """بر اساس توزیع ساعتیِ واقعیِ پیام‌های کاربر، می‌گه بیشتر کِی فعاله."""
+    hours = _user_hour_activity[chat_id].get(uid, {})
+    total = sum(hours.values())
+    if total < 8:
+        return None
+    best_label, best_count = None, -1
+    for label, hour_list in _PEAK_PERIODS:
+        count = sum(hours.get(h, 0) for h in hour_list)
+        if count > best_count:
+            best_label, best_count = label, count
+    return best_label
+
+
+_MESSAGE_TYPE_SIGNATURE_LABELS = {
+    "text": "📝 متن", "photo": "🖼 عکس", "video": "🎥 ویدیو", "sticker": "🎭 استیکر",
+    "voice": "🎤 ویس", "audio": "🎵 آهنگ", "animation": "🎞 گیف", "document": "📄 فایل",
+    "link": "🔗 لینک", "location": "📍 لوکیشن", "contact": "📞 مخاطب",
+}
+
+
+def _favorite_message_type(chat_id: int, uid: int) -> str | None:
+    """پرتکرارترین نوع پیامِ کاربر - یه‌جور «امضای پیام‌دهی» شخصی."""
+    types = _message_type_counts[chat_id].get(uid, {})
+    if not types:
+        return None
+    best_key, best_count = max(types.items(), key=lambda kv: kv[1], default=(None, 0))
+    if not best_key or best_count <= 0:
+        return None
+    return _MESSAGE_TYPE_SIGNATURE_LABELS.get(best_key, best_key)
+
+
+def _weekly_activity_calendar(chat_id: int, uid: int) -> str:
+    """تقویم هفتگیِ کوچیک: برای هر روز هفته‌ی جاری (از دوشنبه) نشون می‌ده پیام
+    فرستاده یا نه. مرورِ سریع و بصریِ «این هفته چقدر فعال بودم»."""
+    dates = _activity_week_dates(0)
+    today = _activity_today_str()
+    cells = []
+    for i, d in enumerate(dates):
+        sent = _activity_sum(chat_id, uid, [d]) > 0
+        if d > today:
+            cells.append("▫️")  # روزی که هنوز نرسیده
+        elif sent:
+            cells.append("🟩")
+        else:
+            cells.append("⬜")
+    day_initials = "دسچپجشی"  # دوشنبه..یکشنبه - فقط حرف اول هر روز، برای ردیف زیر تقویم
+    return " ".join(cells) + "\n" + " ".join(day_initials)
+
+
 def _activity_progress_bar(fraction: float, width: int = 10) -> str:
     fraction = max(0.0, min(1.0, fraction))
     filled = round(fraction * width)
     return "█" * filled + "░" * (width - filled)
+
+
+def _activity_luxury_bar(fraction: float, width: int = 12) -> str:
+    """نوار پیشرفتِ لوکس (طلایی ◆/◇) برای کارت /activity - هماهنگ با سبک کارت
+    پروفایل، جدا از ‎_activity_progress_bar تا جای دیگه‌ای که ازش استفاده می‌کنه بهم نریزه."""
+    fraction = max(0.0, min(1.0, fraction))
+    filled = round(fraction * width)
+    return "◆" * filled + "◇" * (width - filled)
+
+
+def _activity_rank_badge(rank: int | None) -> str:
+    """مدال رتبه برای نفرات اول تا سوم، وگرنه فقط #عدد."""
+    if rank == 1:
+        return "🥇 #1"
+    if rank == 2:
+        return "🥈 #2"
+    if rank == 3:
+        return "🥉 #3"
+    return f"#{rank}" if rank else "—"
 
 
 def _activity_track_message(chat_id: int, user, message) -> list:
@@ -3069,7 +3159,9 @@ def _activity_card_text(chat_id: int, uid: int, name: str) -> str:
 
     ranking = sorted(_xp[chat_id].items(), key=lambda kv: kv[1], reverse=True)
     rank = next((i + 1 for i, (u, _x) in enumerate(ranking) if u == uid), None)
-    rank_text = f"#{rank}" if rank else "—"
+    rank_text = _activity_rank_badge(rank)
+    percentile = _activity_percentile(chat_id, uid)
+    percentile_line = f"📊 فعال‌تر از {percentile}% اعضای گروه\n" if percentile is not None else ""
 
     last_active = _last_message_time[chat_id].get(uid)
     last_active_text = (
@@ -3080,6 +3172,7 @@ def _activity_card_text(chat_id: int, uid: int, name: str) -> str:
     daily_fraction = today_msgs / config.ACTIVITY_DAILY_GOAL_MESSAGES if config.ACTIVITY_DAILY_GOAL_MESSAGES else 0
     week_xp_estimate = _activity_sum(chat_id, uid, _activity_week_dates(0), field="score")
     weekly_fraction = week_xp_estimate / config.ACTIVITY_WEEKLY_GOAL_XP if config.ACTIVITY_WEEKLY_GOAL_XP else 0
+    week_calendar = _weekly_activity_calendar(chat_id, uid)
 
     types = _message_type_counts[chat_id].get(uid, {})
     type_labels = {
@@ -3089,34 +3182,99 @@ def _activity_card_text(chat_id: int, uid: int, name: str) -> str:
     }
     type_lines = [f"{type_labels[k]}: {v}" for k, v in sorted(types.items(), key=lambda kv: -kv[1]) if k in type_labels and v > 0][:5]
 
+    # 🆕 ویژگی‌های جدید: شخصیت/الگوی رفتاری کاربر، از روی داده‌ی واقعیِ همیشه‌ثبت‌شده
     tags = _activity_intelligence_tags(chat_id, uid)
-    tags_line = ("\n" + "\n".join(tags)) if tags else ""
+    trend = _activity_trend_percent(chat_id, uid)
+    peak_period = _peak_activity_period(chat_id, uid)
+    favorite_type = _favorite_message_type(chat_id, uid)
+
+    personality_lines = []
+    for t in tags:
+        personality_lines.append(f"▫️ {t}")
+    if trend is not None and not any("روند" in t or "📈" in t or "📉" in t for t in tags):
+        arrow = "📈" if trend > 0 else ("📉" if trend < 0 else "➖")
+        personality_lines.append(f"▫️ {arrow} روند این هفته نسبت به قبل: {trend:+d}%")
+    if peak_period:
+        personality_lines.append(f"▫️ ⏰ اوج فعالیت: {peak_period}")
+    if favorite_type:
+        personality_lines.append(f"▫️ ✍️ امضای پیام: بیشترین نوع پیامت {favorite_type}ـه")
 
     unlocked = _achievements[chat_id].get(uid, set())
-    ach_line = f"\n🏅 دستاوردها: {len(unlocked)}/{len(profile_engine.all_achievement_labels())}" if unlocked else ""
+    ach_line = f"🏅 دستاوردها: {len(unlocked)}/{len(profile_engine.all_achievement_labels())}\n" if unlocked else ""
 
     join_ts = _join_times[chat_id].get(uid)
     join_line = f"📅 عضو از: {time.strftime('%Y/%m/%d', time.localtime(join_ts))}\n" if join_ts else ""
 
-    return (
-        "╭━━━━━━━━━━━━━━━━━━━━━━╮\n"
-        "𓆩 📊 𝐀𝐂𝐓𝐈𝐕𝐈𝐓𝐘 𓆪\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
+    DIVIDER = "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"
+
+    header_section = (
+        "╔═══════════════════════════╗\n"
+        "   ✨ 𝐀𝐂𝐓𝐈𝐕𝐈𝐓𝐘 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃 ✨\n"
+        "╚═══════════════════════════╝\n\n"
         f"👤 {name}\n"
-        f"{join_line}\n"
-        f"💬 پیام‌ها: {msg_count}\n"
-        f"⭐ XP: {xp}\n"
-        f"🏆 Level: {level} (تا بعدی: {needed - into_level} XP)\n"
-        f"🥇 رتبه: {rank_text}\n\n"
+        f"{join_line}"
+        f"🎗 رتبه‌ی گروه: {rank_text}\n"
+        f"{percentile_line}"
+    )
+
+    progress_section = (
+        f"\n{DIVIDER}\n"
+        "      🚀 سطح و امتیاز\n"
+        f"{DIVIDER}\n\n"
+        f"💬 پیام‌ها: {msg_count:,}\n"
+        f"⭐ XP: {xp:,}\n"
+        f"🏆 Level: {level} (تا بعدی: {needed - into_level:,} XP)\n"
         f"🔥 Streak: {streak['current']} روز (رکورد: {streak['best']})\n"
-        f"🏅 Activity Score: {score}\n\n"
-        f"🎯 هدف روزانه ({today_msgs}/{config.ACTIVITY_DAILY_GOAL_MESSAGES} پیام):\n"
-        f"{_activity_progress_bar(daily_fraction)} {min(100, round(daily_fraction * 100))}%\n\n"
-        + (("┏━━━━━━━━━━━━━━━━━━━━━━┓\n" + "\n".join(f"┃ {l}" for l in type_lines) + "\n┗━━━━━━━━━━━━━━━━━━━━━━┛\n\n") if type_lines else "")
-        + f"🕐 آخرین فعالیت:\n{last_active_text}"
+        f"💎 Activity Score: {score:,}\n"
+    )
+
+    goals_section = (
+        f"\n{DIVIDER}\n"
+        "      🎯 اهداف فعالیت\n"
+        f"{DIVIDER}\n\n"
+        f"📆 هدف روزانه ({today_msgs}/{config.ACTIVITY_DAILY_GOAL_MESSAGES} پیام):\n"
+        f"{_activity_luxury_bar(daily_fraction)} {min(100, round(daily_fraction * 100))}%\n\n"
+        f"🗓 هدف هفتگی ({week_xp_estimate:,}/{config.ACTIVITY_WEEKLY_GOAL_XP:,} امتیاز):\n"
+        f"{_activity_luxury_bar(weekly_fraction)} {min(100, round(weekly_fraction * 100))}%\n\n"
+        f"🗓 تقویم این هفته:\n{week_calendar}\n"
+    )
+
+    breakdown_section = ""
+    if type_lines:
+        breakdown_section = (
+            f"\n{DIVIDER}\n"
+            "    🗂 ترکیب پیام‌ها\n"
+            f"{DIVIDER}\n\n"
+            + "\n".join(f"▫️ {l}" for l in type_lines) + "\n"
+        )
+
+    personality_section = ""
+    if personality_lines:
+        personality_section = (
+            f"\n{DIVIDER}\n"
+            "   🎭 شخصیت و الگوی رفتاری\n"
+            f"{DIVIDER}\n\n"
+            + "\n".join(personality_lines) + "\n"
+        )
+
+    footer_section = (
+        f"\n{DIVIDER}\n"
+        "       🕐 آخرین فعالیت\n"
+        f"{DIVIDER}\n\n"
+        f"🕐 آخرین فعالیت: {last_active_text}\n"
         f"{ach_line}"
-        f"{tags_line}\n\n"
-        "    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪"
+    )
+
+    return (
+        header_section
+        + progress_section
+        + goals_section
+        + breakdown_section
+        + personality_section
+        + footer_section
+        + "\n╔═══════════════════════════╗\n"
+        "    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪\n"
+        "╚═══════════════════════════╝"
     )
 
 

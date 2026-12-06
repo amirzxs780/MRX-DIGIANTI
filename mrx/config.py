@@ -495,8 +495,23 @@ MAX_MUTE_MINUTES = 1440  # ۲۴ ساعت
 
 # ---------- ذخیره‌سازی دائمی ----------
 
+# 🆕 پوشه‌ی داده‌ها: همه‌ی فایل‌های *_STATE_FILE (آمار/اقتصاد/پروفایل/تنظیمات و...) اینجا
+# ذخیره می‌شن، نه کنار فایل‌های کد. دلیلش: خیلی از پلتفرم‌های دیپلوی (مثل ری‌دیپلوی از
+# گیت‌هاب) پوشه‌ی کد رو کامل جایگزین می‌کنن و هر چیزی که توش باشه از بین می‌ره.
+# اگه پلتفرمت یه Volume/Disk دائمی می‌ده (که با آپدیت/ری‌استارت پاک نمی‌شه)، کافیه متغیر
+# محیطیِ DATA_DIR رو به مسیر همون Volume ست کنی (مثلاً DATA_DIR=/data) تا دیتا دووم بیاره.
+# اگه چیزی ست نکنی، مثل قبل کنار خود کد ذخیره می‌شه (برای اجرای لوکال/تست فرقی نمی‌کنه).
+DATA_DIR = os.environ.get("DATA_DIR", os.path.dirname(os.path.abspath(__file__)))
+if not os.path.isdir(DATA_DIR):
+    os.makedirs(DATA_DIR, exist_ok=True)
+
+
+def _data_path(filename: str) -> str:
+    return os.path.join(DATA_DIR, filename)
+
+
 # مسیر فایلی که همه‌ی تنظیمات/لیست‌ها/آمار توش ذخیره می‌شه تا با ری‌استارت شدن ربات از بین نره
-STATE_FILE = "bot_state.json"
+STATE_FILE = _data_path("bot_state.json")
 
 # هر چند ثانیه یه‌بار، به‌صورت خودکار وضعیت ذخیره بشه (علاوه بر ذخیره‌ی فوری بعد از هر تغییر تنظیمات)
 STATE_SAVE_INTERVAL_SECONDS = 30
@@ -1108,8 +1123,8 @@ RAID_MODE_DURATION_MINUTES = 15     # حالت رید (قفل خودکار تا�
 RAID_RESTRICT_NEW_JOINS = True      # توی حالت رید، عضو جدید بلافاصله محدود (فقط خواندن) بشه تا ادمین تصمیم بگیره
 
 # ---------- DIGIANTI SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0 ----------
-SPAM_ENGINE_STATE_FILE = "spam_engine_state.json"
-LOCK_ENGINE_STATE_FILE = "lock_engine_state.json"
+SPAM_ENGINE_STATE_FILE = _data_path("spam_engine_state.json")
+LOCK_ENGINE_STATE_FILE = _data_path("lock_engine_state.json")
 
 MAX_MENTIONS_PER_MESSAGE = 3
 MAX_MENTIONS_PER_MINUTE = 8
@@ -1167,11 +1182,11 @@ LOTTERY_DEFAULT_MINUTES = 5
 # فقط موتور جدید این‌ها رو هم به‌عنوان مرحله‌ی اول Ladder در نظر می‌گیره.
 
 # فایل ذخیره‌سازی مستقل موتور مدیریت (مثل lock_engine_state.json / spam_engine_state.json)
-MODERATION_ENGINE_STATE_FILE = "moderation_engine_state.json"
+MODERATION_ENGINE_STATE_FILE = _data_path("moderation_engine_state.json")
 
 # ---------- 💬 Auto-Reply Engine — پاسخ‌دهی خودکار کلیدواژه‌ای هر گروه ----------
 # فایل ذخیره‌سازی مستقل موتور پاسخ خودکار (autoreply_engine.py)
-AUTOREPLY_ENGINE_STATE_FILE = "autoreply_engine_state.json"
+AUTOREPLY_ENGINE_STATE_FILE = _data_path("autoreply_engine_state.json")
 AUTOREPLY_MAX_TRIGGERS = 60       # حداکثر تعداد کلیدواژه‌ی مجاز برای هر گروه
 AUTOREPLY_MAX_VARIANTS = 5        # حداکثر تعداد پاسخ مجاز برای هر کلیدواژه (برای تنوع تصادفی)
 AUTOREPLY_COOLDOWN_SECONDS = 12   # کول‌داون هر کلیدواژه، تا پاسخ خودکار خودش اسپم نشه
@@ -1247,7 +1262,7 @@ MODERATION_VIP_PROTECTED = True
 # ═══════════════════════════════════════════════════════════════════════════
 
 # فایل ذخیره‌سازی مستقل موتور پروفایل (مثل lock_engine_state.json و بقیه)
-PROFILE_ENGINE_STATE_FILE = "profile_engine_state.json"
+PROFILE_ENGINE_STATE_FILE = _data_path("profile_engine_state.json")
 
 # ---------- 💎 Reputation (/rep) ----------
 REPUTATION_ENABLED = True
@@ -1371,7 +1386,7 @@ BADGE_DEFINITIONS = {
 OWNER_IDS: list[int] = [7286496010]
 
 # ---------- پنل مالک (owner_panel.py) ----------
-OWNER_PANEL_STATE_FILE = "owner_panel_state.json"       # فایل ذخیره‌ی ادمین‌های پویا/دعوت‌ها
+OWNER_PANEL_STATE_FILE = _data_path("owner_panel_state.json")       # فایل ذخیره‌ی ادمین‌های پویا/دعوت‌ها
 OWNER_PANEL_INVITE_TTL_HOURS = 24                         # اعتبار هر کد دعوت (ساعت)
 OWNER_PANEL_MAX_CLAIM_ATTEMPTS = 5                        # حداکثر تلاش اشتباه برای وارد کردن رمز
 OWNER_PANEL_AUDIT_LOG_MAX = 300                           # حداکثر تعداد ردیف لاگ اقدامات پنل
@@ -1389,7 +1404,14 @@ EXTRA_ACHIEVEMENT_LABELS = {
 # نمی‌زنه، فقط موارد جدید رو اضافه می‌کنه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_ENGINE_STATE_FILE = "economy_engine_state.json"
+ECONOMY_ENGINE_STATE_FILE = _data_path("economy_engine_state.json")
+
+# 🐛 فیکس: این سه تا قبلاً اصلاً اینجا تعریف نشده بودن، برای همین همیشه کنار خود کد
+# (و نه توی DATA_DIR) ذخیره می‌شدن - یعنی دقیقاً همونایی بودن که با هر ری‌دیپلوی از
+# بین می‌رفتن. economy_core مهم‌ترینشونه چون موجودی سکه‌ی کاربرها همون‌جاست.
+ECONOMY_CORE_STATE_FILE = _data_path("economy_core_state.json")
+ECONOMY_ADMIN_STATE_FILE = _data_path("economy_admin_state.json")
+ECONOMY_CLOTHING_STATE_FILE = _data_path("economy_clothing_state.json")
 
 # ---------- 🧾 Transaction History ----------
 TRANSACTION_HISTORY_LIMIT = 200      # حداکثر تراکنش ذخیره‌شده برای هر کاربر (قدیمی‌ترها حذف می‌شن)
@@ -1449,7 +1471,7 @@ SHOP_ITEMS.update({
 # دقیقاً همون قبلیه (Public, Single-Choice, بدون تایمر خودکار، بدون جایزه).
 # ═══════════════════════════════════════════════════════════════════════════
 
-POLL_ENGINE_STATE_FILE = "poll_engine_state.json"
+POLL_ENGINE_STATE_FILE = _data_path("poll_engine_state.json")
 POLL_HISTORY_LIMIT = 200                # چندتا نظرسنجی بسته‌شده توی تاریخچه نگه داشته بشه
 POLL_HISTORY_DISPLAY_COUNT = 10         # چندتا توی /pollhistory نشون داده بشه
 POLL_REWARD_MAX = 500                   # سقف جایزه‌ی هر رأی (جلوگیری از Abuse با جایزه:99999)
@@ -1471,7 +1493,7 @@ POLL_DURATION_EXAMPLES = "1m، 5m، 30m، 1h، 1d (یا هر عدد دلخواه
 # «پاکسازی راهنما».
 # ═══════════════════════════════════════════════════════════════════════════
 
-PURGE_ENGINE_STATE_FILE = "purge_engine_state.json"
+PURGE_ENGINE_STATE_FILE = _data_path("purge_engine_state.json")
 
 PURGE_ENABLED = True                 # کلید کلی روشن/خاموش کل سیستم پاکسازی
 PURGE_USER_ENABLED = True            # روشن/خاموش /purgeuser «پاکسازی کاربر»
@@ -1500,7 +1522,7 @@ PURGE_SPAM_SCORE_THRESHOLD = 20      # حداقل امتیاز اسپم کارب
 # نکنه، از پیش‌فرض امن استفاده می‌کنه (Fail-Safe).
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_JOBS_STATE_FILE = "economy_jobs_state.json"
+ECONOMY_JOBS_STATE_FILE = _data_path("economy_jobs_state.json")
 
 # ---------- ⚡ Energy / Fatigue ----------
 ENERGY_MAX = 100
@@ -1569,7 +1591,7 @@ JOBS = {
 # با همون action اضافه بشه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_MISSIONS_STATE_FILE = "economy_missions_state.json"
+ECONOMY_MISSIONS_STATE_FILE = _data_path("economy_missions_state.json")
 
 MISSION_ASSIGN_COUNT = {"daily": 3, "weekly": 2}
 
@@ -1599,7 +1621,7 @@ MISSION_TEMPLATES = {
 # سوار می‌شه؛ چیزی از /pay یا /shop فعلی رو تغییر نمی‌ده.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_BANK_STATE_FILE = "economy_bank_state.json"
+ECONOMY_BANK_STATE_FILE = _data_path("economy_bank_state.json")
 
 # سود روزانه‌ی سپرده‌ی کوتاه‌مدت (همون موجودی ساده‌ی بانک) - با «سود» Claim می‌شه
 BANK_INTEREST_RATE_DAILY = 0.01          # 1% در روز
@@ -1648,7 +1670,7 @@ LOAN_DEFAULT_AFTER_MISSED_INSTALLMENTS = 3   # این‌قدر قسط پشت‌�
 # قیمت‌ها/معاملات کاملاً مجازی‌ان، فقط داخل بازی.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_MARKET_STATE_FILE = "economy_market_state.json"
+ECONOMY_MARKET_STATE_FILE = _data_path("economy_market_state.json")
 
 # نماد -> نام فارسی، قیمت پایه، نوسان (درصد حرکت تصادفی در هر Tick)
 MARKET_ASSETS = {
@@ -1715,7 +1737,7 @@ MISSION_TEMPLATES["weekly"].append(
 # 🛡️ ECONOMY SECURITY / INSURANCE — فاز ۴ (Module 7)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_SECURITY_STATE_FILE = "economy_security_state.json"
+ECONOMY_SECURITY_STATE_FILE = _data_path("economy_security_state.json")
 
 INSURANCE_TIER_ORDER = ["basic", "advanced", "premium", "elite"]
 INSURANCE_TIERS = {
@@ -1732,7 +1754,7 @@ INSURANCE_TIERS = {
 # واقعی‌ای انجام نمی‌شه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_THEFT_STATE_FILE = "economy_theft_state.json"
+ECONOMY_THEFT_STATE_FILE = _data_path("economy_theft_state.json")
 
 THEFT_COOLDOWN_MINUTES = 45
 THEFT_DAILY_LIMIT = 8
@@ -1778,7 +1800,7 @@ MISSION_TEMPLATES["daily"].append(
 # ملک/کسب‌وکار/جرم/هزینه‌ی خدمات اثر می‌ذاره. طبق قانون کاربر (دوباره نساز)
 # اسمش رو «District» گذاشتم که با «City» فعلی تداخل نداشته باشه.
 
-ECONOMY_DISTRICT_STATE_FILE = "economy_district_state.json"
+ECONOMY_DISTRICT_STATE_FILE = _data_path("economy_district_state.json")
 
 # ترتیب از فقیرترین به VIP؛ هرکسی تازه‌وارد از "poor" شروع می‌کنه.
 DISTRICTS = {
@@ -1809,7 +1831,7 @@ DISTRICT_DEFAULT = "poor"
 # 🏙️ ECONOMY CITY — فاز ۵ (Module 10)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_CITY_STATE_FILE = "economy_city_state.json"
+ECONOMY_CITY_STATE_FILE = _data_path("economy_city_state.json")
 
 # سطح شهر -> هزینه‌ی ارتقا به این سطح
 CITY_LEVEL_UPGRADE_COST = {
@@ -1836,7 +1858,7 @@ CITY_BUILDING_UPGRADE_MULTIPLIER = 0.8   # هزینه‌ی هر Level بعدی =
 # 🏠 ECONOMY PROPERTY — فاز ۵ (Module 11)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_PROPERTY_STATE_FILE = "economy_property_state.json"
+ECONOMY_PROPERTY_STATE_FILE = _data_path("economy_property_state.json")
 PROPERTY_INCOME_MAX_ACCRUE_HOURS = 24
 PROPERTY_RESALE_FRACTION = 0.6           # فروش ملک = فقط ۶۰٪ ارزش فعلی (Money Sink طبیعی)
 PROPERTY_STACK_PRICE_GROWTH = 0.15       # هر ملک اضافه از همون نوع، ۱۵٪ گرون‌تر می‌شه
@@ -1865,7 +1887,7 @@ MISSION_TEMPLATES["weekly"].append(
 # 🚗 ECONOMY VEHICLE — فاز ۸ (ماژول جدید؛ از صفر ساخته شده)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_VEHICLE_STATE_FILE = "economy_vehicle_state.json"
+ECONOMY_VEHICLE_STATE_FILE = _data_path("economy_vehicle_state.json")
 
 # هر کلید یه مدل واقعی نمونه از هر کلاس (طبق لیست فاز ۸). base_price = قیمت
 # نو (قبل از ضریب منطقه). fuel_consumption_per_100km سوخت مصرفی هر ۱۰۰
@@ -1928,7 +1950,7 @@ MISSION_TEMPLATES["weekly"].append(
 # 🏢 ECONOMY BUSINESS — فاز ۱۲ (ماژول جدید؛ از صفر ساخته شده)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_BUSINESS_STATE_FILE = "economy_business_state.json"
+ECONOMY_BUSINESS_STATE_FILE = _data_path("economy_business_state.json")
 
 # هر نوع کسب‌وکار: base_price (قیمت خرید نو، قبل از ضریب منطقه)،
 # base_revenue_per_hour (درآمد پایه در Level 1 با موجودی کافی و بدون کارمند)،
@@ -1982,7 +2004,7 @@ MISSION_TEMPLATES["weekly"].append(
 # 💍 ECONOMY MARRIAGE — فاز ۶ (Module 12)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_MARRIAGE_STATE_FILE = "economy_marriage_state.json"
+ECONOMY_MARRIAGE_STATE_FILE = _data_path("economy_marriage_state.json")
 MARRIAGE_RING_COST = 5000                  # هزینه‌ی درخواست ازدواج (شامل حلقه + مراسم)
 MARRIAGE_PROPOSAL_EXPIRY_HOURS = 24
 MARRIAGE_DIVORCE_COOLDOWN_HOURS = 12       # بعد از طلاق، قبل از ازدواج بعدی باید این‌قدر صبر کنه
@@ -1993,7 +2015,7 @@ MARRIAGE_XP_PER_LEVEL_BASE = 200
 # 🐾 ECONOMY PET — فاز ۶ (Module 13)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_PET_STATE_FILE = "economy_pet_state.json"
+ECONOMY_PET_STATE_FILE = _data_path("economy_pet_state.json")
 
 PET_HP_REGEN_PER_MINUTE = 0.5
 PET_FEED_COST = 150
@@ -2040,7 +2062,7 @@ PET_SPECIES = {
 # 🎮 ECONOMY MINI GAMES — فاز ۶ (Module 14)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_GAMES_STATE_FILE = "economy_games_state.json"
+ECONOMY_GAMES_STATE_FILE = _data_path("economy_games_state.json")
 
 GAMES_COOLDOWN_SECONDS = 30           # کول‌داون مشترک برای تاس/شیرخط/حدس (ضدِ اسپم)
 GAMES_DAILY_LIMIT = 50                # سقف روزانه‌ی مشترک همین سه بازی
@@ -2094,7 +2116,7 @@ MISSION_TEMPLATES["weekly"].append(
 # Collectible) رو به‌عنوان یه لایه‌ی اضافه بهش اضافه می‌کنه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_INVENTORY_STATE_FILE = "economy_inventory_state.json"
+ECONOMY_INVENTORY_STATE_FILE = _data_path("economy_inventory_state.json")
 
 # effect: refill_energy / guarantee_next_work / guarantee_escape / pet_snack_heal / None (فقط تزئینی)
 ITEM_CATALOG = {
@@ -2209,7 +2231,7 @@ MISSION_BOOST_MULTIPLIER = 2.0
 # 🖤 ECONOMY BLACK MARKET — فاز ۷ (Module 15)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_BLACKMARKET_STATE_FILE = "economy_blackmarket_state.json"
+ECONOMY_BLACKMARKET_STATE_FILE = _data_path("economy_blackmarket_state.json")
 BLACKMARKET_ROTATION_HOURS = 6            # هر چند ساعت موجودی بازار سیاه عوض می‌شه
 BLACKMARKET_ITEMS_PER_ROTATION = 3
 BLACKMARKET_STOCK_MIN = 1
@@ -2226,7 +2248,7 @@ BLACKMARKET_AUCTION_MIN_INCREMENT = 100
 # صرفاً NPC / Game Mechanics فانتزی؛ هیچ عملیات واقعی هک/نفوذ انجام نمی‌شه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_UNDERGROUND_STATE_FILE = "economy_underground_state.json"
+ECONOMY_UNDERGROUND_STATE_FILE = _data_path("economy_underground_state.json")
 UNDERGROUND_COOLDOWN_MINUTES = 35
 UNDERGROUND_DAILY_LIMIT = 10
 UNDERGROUND_XP_PER_LEVEL_BASE = 90
@@ -2343,7 +2365,7 @@ LEADERBOARD_CATEGORIES = {
 # رویدادهای تصادفی سطح گروه که چند ماژول رو هم‌زمان تحت تأثیر قرار می‌دن.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_EVENTS_STATE_FILE = "economy_events_state.json"
+ECONOMY_EVENTS_STATE_FILE = _data_path("economy_events_state.json")
 EVENT_TRIGGER_CHANCE_PER_CHECK = 0.03    # هر بار که چک می‌شه (مثلاً هنگام کار کردن)، این‌قدر شانس شروع رویداد جدید هست
 EVENT_MIN_GAP_MINUTES = 45               # حداقل فاصله بین دو رویداد (جلوگیری از پشت‌سرهم اومدن)
 
@@ -2466,7 +2488,7 @@ ECONOMY_MENU_TEXT = """💰 اقتصاد DIGIANTI
 #                        محاسبه می‌شن، نه عددِ ساختگی.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_SUPPLY_STATE_FILE = "economy_supply_state.json"
+ECONOMY_SUPPLY_STATE_FILE = _data_path("economy_supply_state.json")
 
 # کلیدِ کالا -> نامِ فارسی، قیمتِ پایه/حداقل/حداکثر، حساسیتِ قیمت به فشارِ
 # تقاضا/عرضه. این کالاها پایه‌ی چرخه‌ی تولید/مصرفِ فازهای بعدی (کسب‌وکار/
@@ -2494,7 +2516,7 @@ COMMODITY_SHORTAGE_PRESSURE_THRESHOLD = 6.0   # فشارِ تقاضای خالص
 # 🌍 ECONOMY MACRO ENGINE — شاخص‌های کلان (GDP، تورم، بیکاری، رونق/رکود)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_MACRO_STATE_FILE = "economy_macro_state.json"
+ECONOMY_MACRO_STATE_FILE = _data_path("economy_macro_state.json")
 
 MACRO_SNAPSHOT_INTERVAL_MINUTES = 60      # هر چند دقیقه‌ی واقعی یه Snapshot جدید (Lazy، نه Background Task)
 MACRO_MAX_SNAPSHOTS = 200                 # حداکثر تعدادِ Snapshotِ تاریخیِ هر گروه که نگه داشته می‌شه
@@ -2533,7 +2555,7 @@ MACRO_TARGET_INFLATION_RATE = 0.02
 # تأثیر می‌گیره، نه از روی هیچ عددِ تصادفیِ بی‌ربط.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_STOCK_STATE_FILE = "economy_stock_state.json"
+ECONOMY_STOCK_STATE_FILE = _data_path("economy_stock_state.json")
 
 STOCK_IPO_MIN_VALUE = 5000             # حداقل current_value کسب‌وکار برای واجدِ‌شرایط‌بودنِ IPO
 STOCK_TOTAL_SHARES = 1000              # تعدادِ کلِ سهامِ هر شرکت در IPO
@@ -2550,7 +2572,7 @@ STOCK_PRICE_HISTORY_LEN = 30
 # 🔨 DIGNANTI V18 — مزایده و حراج اقتصادی (ادامه‌ی فاز ۳: بازار سرمایه)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_AUCTION_STATE_FILE = "economy_auction_state.json"
+ECONOMY_AUCTION_STATE_FILE = _data_path("economy_auction_state.json")
 
 # انواعِ دارایی‌ای که فعلاً می‌شه مزایده کرد (طبقِ Adapterهای پیاده‌شده در
 # economy_auction.py). کالا/سهام در فازهای بعدی اضافه می‌شن.
@@ -2620,7 +2642,7 @@ ACCOUNTING_LEDGER_SCAN_LIMIT = 3000  # سقفِ ایمنیِ تعدادِ ترا
 # زنده می‌سازه - دقیقاً «مناطق گران‌قیمت/در حال توسعه/کم‌تقاضا»یِ بخشِ ۶.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_HOUSING_STATE_FILE = "economy_housing_state.json"
+ECONOMY_HOUSING_STATE_FILE = _data_path("economy_housing_state.json")
 
 HOUSING_TICK_INTERVAL_SECONDS = 900       # هر ۱۵ دقیقه‌ی واقعی یه Tick
 HOUSING_MAX_TICKS_PER_ACCESS = 50
@@ -2645,7 +2667,7 @@ HOUSING_COLD_THRESHOLD = 0.90         # پایین‌تر از این = 🧊 ک�
 # به‌جایی واریز می‌شه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_INFRASTRUCTURE_STATE_FILE = "economy_infrastructure_state.json"
+ECONOMY_INFRASTRUCTURE_STATE_FILE = _data_path("economy_infrastructure_state.json")
 
 INFRASTRUCTURE_TYPES = {
     "power_plant":  {"name": "⚡ نیروگاه",           "base_cost": 20000, "cost_growth": 0.6, "quality_weight": 1.2},
@@ -2677,7 +2699,7 @@ INFRASTRUCTURE_INDUSTRIAL_BONUS_PER_LEVEL = 0.02   # هر Level = ۲٪ درآم�
 # می‌کنه - بدونِ اینکه مبلغِ پرداختیِ کاربر تغییر کنه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_TREASURY_STATE_FILE = "economy_treasury_state.json"
+ECONOMY_TREASURY_STATE_FILE = _data_path("economy_treasury_state.json")
 
 TREASURY_MAX_INCOME_TAX_RATE = 0.25   # سقفِ نرخِ مالیات‌بر‌درآمدی که ادمین می‌تونه تنظیم کنه
 TREASURY_DEFAULT_INCOME_TAX_RATE = 0.0  # پیش‌فرض صفر - یعنی تا ادمین دستی تنظیم نکنه، هیچ رفتارِ موجودی تغییر نمی‌کنه
@@ -2690,7 +2712,7 @@ TREASURY_HISTORY_MAX_LEN = 200
 # دوطرفه (OTC، قیمتِ قفل‌شده، مستقل از نوسانِ لحظه‌ایِ بازار).
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_TRADE_STATE_FILE = "economy_trade_state.json"
+ECONOMY_TRADE_STATE_FILE = _data_path("economy_trade_state.json")
 
 TRADE_BULK_FEE_PERCENT = 0.02    # هزینه‌ی حمل‌ونقل/انبارداریِ هر معامله‌ی عمده
 TRADE_MIN_BULK_QTY = 10          # حداقل تعداد برای ثبت به‌عنوانِ «عمده»
@@ -2707,7 +2729,7 @@ TRADE_MAX_DELIVERY_MINUTES = 10080  # فازِ۲۰ V18 — حداکثرِ «زم
 # مالک و شریک(ها) طبقِ درصدِ سهم تقسیم می‌شه.
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_PARTNERSHIP_STATE_FILE = "economy_partnership_state.json"
+ECONOMY_PARTNERSHIP_STATE_FILE = _data_path("economy_partnership_state.json")
 
 PARTNERSHIP_MAX_PARTNERS_PER_BUSINESS = 5
 PARTNERSHIP_MIN_OWNER_EQUITY = 0.10   # مالک همیشه باید حداقل ۱۰٪ سهم نگه داره
@@ -2735,7 +2757,7 @@ ADMIN_SUSPICIOUS_TX_LOOKBACK_DAYS = 3
 # 👔 DIGNANTI V18 — فاز ۱۵ (تکمیلِ بخشِ ۹: استخدامِ کاربرانِ واقعی)
 # ═══════════════════════════════════════════════════════════════════════════
 
-ECONOMY_EMPLOYMENT_STATE_FILE = "economy_employment_state.json"
+ECONOMY_EMPLOYMENT_STATE_FILE = _data_path("economy_employment_state.json")
 EMPLOYMENT_MAX_PENDING_PER_USER = 5   # حداکثر درخواستِ استخدامِ معلقِ هم‌زمانِ هر کاربر (به‌عنوانِ متقاضی)
 
 # ═══════════════════════════════════════════════════════════════════════════

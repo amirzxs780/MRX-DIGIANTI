@@ -981,6 +981,38 @@ def _progress_bar(fraction: float, width: int = 10) -> str:
     return "█" * filled + "░" * (width - filled)
 
 
+def _luxury_bar(fraction: float, width: int = 12) -> str:
+    """نوار پیشرفتِ لوکس‌تر برای کارت پروفایل (سبک طلایی ◆/◇) - جدا از نوار
+    معمولیِ ‎_progress_bar تا جای دیگه‌ای که از اون استفاده می‌کنه بهم نریزه."""
+    fraction = max(0.0, min(1.0, fraction))
+    filled = round(fraction * width)
+    return "◆" * filled + "◇" * (width - filled)
+
+
+def _rank_badge(rank: int | None) -> str:
+    """مدال رتبه برای نفرات اول تا سوم، وگرنه فقط #عدد."""
+    if rank == 1:
+        return "🥇 #1"
+    if rank == 2:
+        return "🥈 #2"
+    if rank == 3:
+        return "🥉 #3"
+    return f"#{rank}" if rank else "—"
+
+
+def _membership_duration_fa(join_ts) -> str:
+    """مدت عضویت رو به‌صورت «X روز» یا «X ماه و Y روز» خوانا برمی‌گردونه."""
+    if not join_ts:
+        return ""
+    days = max(0, int((time.time() - join_ts) // 86400))
+    if days < 1:
+        return "تازه عضو شده"
+    if days < 30:
+        return f"{days} روز"
+    months, rem_days = divmod(days, 30)
+    return f"{months} ماه و {rem_days} روز" if rem_days else f"{months} ماه"
+
+
 def build_profile_card(chat_id: int, viewer_id: int, target_user) -> str:
     """کارت پروفایل حرفه‌ای فاز ۱ - با سبک فعلی DIGIANTI (همون قاب‌ها/فونت که بقیه‌ی
     کارت‌های bot.py مثل /activity استفاده می‌کنن)."""
@@ -1018,7 +1050,8 @@ def build_profile_card(chat_id: int, viewer_id: int, target_user) -> str:
         badge_line = f"🏅 بج‌ها: {badge_emojis} ({len(badges)})\n"
 
     economy_line = ""
-    if host.get_setting(chat_id, "economy_enabled"):
+    economy_enabled = host.get_setting(chat_id, "economy_enabled")
+    if economy_enabled:
         bal = host._wallet[chat_id].get(uid, 0)
         economy_line = f"{config.CURRENCY_EMOJI} Coins: {bal} {config.CURRENCY_NAME}\n"
         # فاز ۱۰: Profile Integration - چند خط خلاصه از Economy (Bank/Net Worth/Job/Title)
@@ -1111,28 +1144,92 @@ def build_profile_card(chat_id: int, viewer_id: int, target_user) -> str:
     warn_limit = host._warn_limit.get(chat_id, getattr(config, "WARNING_LIMIT_BEFORE_MUTE", 3))
     join_ts = host._join_times.get(chat_id, {}).get(uid)
     join_str = time.strftime("%Y-%m-%d", time.localtime(join_ts)) if join_ts else "نامشخص"
+    membership_duration = _membership_duration_fa(join_ts)
+    membership_duration_part = f" ({membership_duration})" if membership_duration else ""
+    rank_badge = _rank_badge(rank)
 
-    return (
-        "╭━━━━━━━━━━━━━━━━━━━━━━╮\n"
-        "👤 𝐏𝐑𝐎𝐅𝐈𝐋𝐄\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
+    # 🆕 ویژگی‌های جدید - از روی همون داده‌ی واقعیِ سیستم فعالیتِ bot.py، فقط اینجا هم نمایش داده می‌شن
+    percentile = host._activity_percentile(chat_id, uid)
+    percentile_line = f"📊 فعال‌تر از {percentile}% اعضای گروه\n" if percentile is not None else ""
+
+    DIVIDER = "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"
+
+    identity_section = (
+        "╔═══════════════════════════╗\n"
+        "   ⚜️ 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐂𝐀𝐑𝐃 ⚜️\n"
+        "╚═══════════════════════════╝\n\n"
         f"𓆩 {username_line} 𓆪\n"
-        f"🏷️ لقب: {title or '—'}\n\n"
+        f"👑 لقب: {title or '—'}\n"
+        f"🎗 رتبه‌ی گروه: {rank_badge}\n"
+        f"{percentile_line}"
+        f"🤝 رابطه: {relation}\n"
+        f"📅 عضویت: {join_str}{membership_duration_part}\n"
+    )
+
+    progression_section = (
+        f"\n{DIVIDER}\n"
+        "       🚀 پیشرفت و سطح\n"
+        f"{DIVIDER}\n\n"
         f"{prestige_line}"
         f"⭐ Level: {level}\n"
         f"✨ XP: {into_level:,} / {needed:,}\n"
-        f"{_progress_bar(progress_frac)} {round(progress_frac * 100)}%\n"
-        f"🥇 رتبه: {rank_text}\n"
-        f"{economy_line}\n"
+        f"{_luxury_bar(progress_frac)} {round(progress_frac * 100)}%\n"
+    )
+
+    economy_section = ""
+    if economy_enabled and economy_line:
+        economy_section = (
+            f"\n{DIVIDER}\n"
+            "      💰 دارایی و اقتصاد\n"
+            f"{DIVIDER}\n\n"
+            f"{economy_line}"
+        )
+
+    activity_section = (
+        f"\n{DIVIDER}\n"
+        "    🎖 فعالیت و افتخارات\n"
+        f"{DIVIDER}\n\n"
         f"💬 پیام‌ها: {msg_count:,}\n"
         f"🔥 Streak: {streak['current']} روز (رکورد: {streak['best']})\n"
         f"💎 Reputation: {rep}\n"
         f"{views_line}"
-        f"🤝 رابطه: {relation}\n"
         f"⚠️ اخطار: {warn_count}/{warn_limit}\n"
-        f"📅 عضویت از: {join_str}\n"
         f"\n{badge_line}"
-        f"🏆 دستاوردها: {len(unlocked)}/{total_achievements}\n\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━╯\n"
-        "    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪"
+        f"🏆 دستاوردها: {len(unlocked)}/{total_achievements}\n"
+        f"🗓 تقویم این هفته:\n{host._weekly_activity_calendar(chat_id, uid)}\n"
+    )
+
+    # 🆕 بخش جدید: شخصیت و الگوی رفتاری - همون موتور هوشمندِ /activity، این‌بار روی کارت پروفایل
+    tags = host._activity_intelligence_tags(chat_id, uid)
+    trend = host._activity_trend_percent(chat_id, uid)
+    peak_period = host._peak_activity_period(chat_id, uid)
+    favorite_type = host._favorite_message_type(chat_id, uid)
+
+    personality_lines = [f"▫️ {t}" for t in tags]
+    if trend is not None and not any("روند" in t or "📈" in t or "📉" in t for t in tags):
+        arrow = "📈" if trend > 0 else ("📉" if trend < 0 else "➖")
+        personality_lines.append(f"▫️ {arrow} روند این هفته نسبت به قبل: {trend:+d}%")
+    if peak_period:
+        personality_lines.append(f"▫️ ⏰ اوج فعالیت: {peak_period}")
+    if favorite_type:
+        personality_lines.append(f"▫️ ✍️ امضای پیام: بیشترین نوع پیامت {favorite_type}ـه")
+
+    personality_section = ""
+    if personality_lines:
+        personality_section = (
+            f"\n{DIVIDER}\n"
+            "   🎭 شخصیت و الگوی رفتاری\n"
+            f"{DIVIDER}\n\n"
+            + "\n".join(personality_lines) + "\n"
+        )
+
+    return (
+        identity_section
+        + progression_section
+        + economy_section
+        + activity_section
+        + personality_section
+        + "\n╔═══════════════════════════╗\n"
+        "    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪\n"
+        "╚═══════════════════════════╝"
     )
