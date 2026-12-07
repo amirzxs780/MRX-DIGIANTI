@@ -19,6 +19,7 @@
 import asyncio
 import datetime
 import calendar
+import io
 import json
 import logging
 import os
@@ -26,6 +27,7 @@ import shutil
 import random
 import re
 import time
+import zipfile
 from collections import defaultdict, deque
 
 try:
@@ -3087,25 +3089,62 @@ async def resetlqab_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await save_state()
 
 
+def _topxp_text(chat_id: int, requester_id: int | None = None) -> str:
+    """متن کامل کارتِ برترین‌های XP گروه - لوکس و پرجزئیات، هماهنگ با سبک کارت‌های
+    پروفایل و فعالیت (باکس عنوان، لقب خودکار هر Level، نوار پیشرفت تا Level بعدی،
+    و رتبه‌ی خودِ کاربر اگه توی لیست اصلی نبود). منطقِ رتبه‌بندی (XP نزولی، سقفِ
+    config.TOP_XP_COUNT) دقیقاً همون قبلیه - فقط نمایشش کامل‌تر شده، ترتیب دست‌نخورده.
+    هم ‎/topxp و هم دکمه‌ی xp:top از همین یه تابع استفاده می‌کنن تا دوجا تکرار نشه."""
+    ranking = sorted(_xp[chat_id].items(), key=lambda kv: kv[1], reverse=True)
+    if not ranking:
+        return "هنوز کسی XP نگرفته. مطمئن شو «سیستم XP، Level و پروفایل» توی ‎/menu روشنه."
+
+    top = ranking[: config.TOP_XP_COUNT]
+    top_ids = {uid for uid, _xp_val in top}
+    medals = ["🥇", "🥈", "🥉"]
+
+    entry_lines = []
+    for i, (uid, xp) in enumerate(top):
+        name = _user_display_names.get(uid, str(uid))
+        level, into_level, needed = _xp_progress(xp)
+        title = _auto_title_for_level(level)
+        prefix = medals[i] if i < 3 else f"{i + 1}."
+        frac = into_level / needed if needed else 0
+        entry_lines.append(f"{prefix} {name} — Lv.{level} ({title})")
+        entry_lines.append(
+            f"      ⭐ {xp:,} XP   {_activity_luxury_bar(frac, width=10)} {round(frac * 100)}%"
+        )
+
+    header_section = (
+        "╔═══════════════════════════╗\n"
+        "    🏆 𝐓𝐎𝐏 𝐗𝐏 — برترین‌ها 🏆\n"
+        "╚═══════════════════════════╝\n\n"
+        f"👥 {len(ranking):,} عضو توی رتبه‌بندی\n"
+    )
+
+    board_section = "\n" + "\n".join(entry_lines)
+
+    footer_lines = []
+    if requester_id is not None and requester_id not in top_ids:
+        r_xp = _xp[chat_id].get(requester_id, 0)
+        if r_xp > 0:
+            requester_rank = next((i + 1 for i, (u, _x) in enumerate(ranking) if u == requester_id), None)
+            r_level, _r_into, _r_needed = _xp_progress(r_xp)
+            footer_lines.append(f"⚡ رتبه‌ی تو: #{requester_rank} — Lv.{r_level} | {r_xp:,} XP")
+    footer_lines.append("📌 جزئیات کامل: ‎/rank یا ‎/activity")
+
+    footer_section = "\n\n" + "\n".join(footer_lines) + "\n\n    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪"
+
+    return header_section + board_section + footer_section
+
+
 async def topxp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat = update.effective_chat
     if not chat or chat.type not in ("group", "supergroup"):
         await update.effective_message.reply_text("این دستور فقط توی گروه کار می‌کنه.")
         return
-    ranking = sorted(_xp[chat.id].items(), key=lambda kv: kv[1], reverse=True)[: config.TOP_XP_COUNT]
-    if not ranking:
-        await update.effective_message.reply_text(
-            "هنوز کسی XP نگرفته. مطمئن شو «سیستم XP، Level و پروفایل» توی ‎/menu روشنه."
-        )
-        return
-    medals = ["🥇", "🥈", "🥉"]
-    lines = ["🏆 برترین‌های گروه (بر اساس XP):"]
-    for i, (uid, xp) in enumerate(ranking):
-        name = _user_display_names.get(uid, str(uid))
-        level, _, _ = _xp_progress(xp)
-        prefix = medals[i] if i < 3 else f"{i + 1}."
-        lines.append(f"{prefix} {name} — Lv.{level} | {xp} XP")
-    await update.effective_message.reply_text("\n".join(lines))
+    requester = update.effective_user
+    await update.effective_message.reply_text(_topxp_text(chat.id, requester.id if requester else None))
 
 
 def _resolve_activity_target(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3283,44 +3322,60 @@ ACTIVITY_METRIC_LABELS = {"messages": "پیام", "xp": "XP", "score": "امتی
 
 
 def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int = None) -> str:
+    """کارتِ لوکسِ Top Active - هماهنگ با سبکِ باکسِ ╔═╗ بقیه‌ی کارت‌های گروه
+    (XP / Profile / Activity) تا سراسر ربات یه زبانِ بصریِ یکدست داشته باشه."""
     ranking = _activity_leaderboard(chat_id, period, metric)
     if not ranking:
         return "هنوز داده‌ای برای این بازه ثبت نشده."
 
     medals = ["🥇", "🥈", "🥉"]
+    unit = ACTIVITY_METRIC_LABELS.get(metric, "")
     lines = [
-        "╭━━━━━━━━━━━━━━━━━━━━━━╮",
-        "𓆩 🏆 𝐓𝐎𝐏 𝐀𝐂𝐓𝐈𝐕𝐄 𓆪",
-        "╰━━━━━━━━━━━━━━━━━━━━━━╯",
+        "╔═══════════════════════════╗",
+        "      🏆 𝐓𝐎𝐏 𝐀𝐂𝐓𝐈𝐕𝐄 🏆",
+        "╚═══════════════════════════╝",
         "",
-        f"({ACTIVITY_PERIOD_LABELS[period]} — {ACTIVITY_METRIC_LABELS[metric]})",
+        f"📅 {ACTIVITY_PERIOD_LABELS[period]}  ·  📏 {unit}",
+        f"👥 {len(ranking):,} نفر فعال",
         "",
     ]
     for i, (uid, val) in enumerate(ranking):
         name = _user_display_names.get(uid, str(uid))
         prefix = medals[i] if i < 3 else f"{i + 1}."
-        lines.append(f"{prefix} {name} — {val}")
+        lines.append(f"{prefix} {name} — {val:,} {unit}")
 
     if requester_id:
         requester_rank = next((i + 1 for i, (u, _v) in enumerate(ranking) if u == requester_id), None)
         if requester_rank:
-            lines.append(f"\n⚡ رتبه‌ی تو: #{requester_rank}")
+            lines.append("")
+            lines.append(f"⚡ رتبه‌ی تو: #{requester_rank}")
 
-    lines.append("\n    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪")
+    lines.append("")
+    lines.append("    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪")
     return "\n".join(lines)
 
 
 def _streaks_leaderboard_text(chat_id: int) -> str:
+    """کارتِ لوکسِ استریک‌های فعال - همون سبکِ باکسِ یکدستِ بقیه‌ی لیدربردها."""
     ranking = sorted(_streaks[chat_id].items(), key=lambda kv: kv[1].get("current", 0), reverse=True)
     ranking = [(uid, s) for uid, s in ranking if s.get("current", 0) > 0][: config.ACTIVITY_LEADERBOARD_SIZE]
     if not ranking:
         return "هنوز هیچکس Streak فعالی نداره."
     medals = ["🥇", "🥈", "🥉"]
-    lines = ["🔥 استریک‌های فعال:\n"]
+    lines = [
+        "╔═══════════════════════════╗",
+        "        🔥 𝐒𝐓𝐑𝐄𝐀𝐊𝐒 🔥",
+        "╚═══════════════════════════╝",
+        "",
+        f"👥 {len(ranking):,} نفر استریک فعال دارن",
+        "",
+    ]
     for i, (uid, s) in enumerate(ranking):
         name = _user_display_names.get(uid, str(uid))
         prefix = medals[i] if i < 3 else f"{i + 1}."
         lines.append(f"{prefix} {name} — {s['current']} روز (رکورد {s['best']})")
+    lines.append("")
+    lines.append("    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪")
     return "\n".join(lines)
 
 
@@ -6174,6 +6229,24 @@ ECONOMY_SECTIONS = {
         "┃ ‎/economyhealth «سلامت اقتصاد»\n"
         "┃ ‎/forceevent «فورس رویداد» <نوع>\n"
         "┗━━━━━━━━━━━━━━━━━━━━━━┛"),
+    "backup": ("💾 بکاپ • ریستور", True,
+        "┏━━━『 💾 بکاپ و ریستور دیتا 』━━━┓\n"
+        "┃ ⚠️ فقط مالک ربات، فقط توی پیوی خود ربات\n"
+        "┃\n"
+        "┃ ‎/backup «بکاپ» یا «پشتیبان گیری»\n"
+        "┃ › یه فایل zip از همه‌ی دیتای فعلی ربات می‌فرسته\n"
+        "┃   (آمار، اقتصاد، تنظیمات گروه‌ها، پروفایل‌ها و...)\n"
+        "┃\n"
+        "┃ ‎/restore «بازگردانی» یا «ریستور»\n"
+        "┃ › با ریپلای روی zipِ همون /backup، فایل‌های دیتا رو\n"
+        "┃   جایگزین نسخه‌ی فعلی می‌کنه (نیاز به ری‌استارت ربات)\n"
+        "┃\n"
+        "┃ 📌 چرا لازمه: با آپدیت‌کردن ربات از گیت‌هاب و ری‌اینستال\n"
+        "┃ روی سایت دیپلوی، پوشه‌ی کد جایگزین می‌شه و فایل‌های دیتا\n"
+        "┃ از بین می‌رن. راه‌حل: قبل از هر آپدیت /backup بگیر، فایل‌ها\n"
+        "┃ رو کنار کدِ جدید توی همون آپلودِ گیت‌هاب بذار - این‌جوری\n"
+        "┃ دیتا همراه کد جدید هم می‌مونه.\n"
+        "┗━━━━━━━━━━━━━━━━━━━━━━┛"),
 }
 
 
@@ -7590,34 +7663,41 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
 
     if query.data == "xp:top":
         await query.answer()
-        ranking = sorted(_xp[chat_id].items(), key=lambda kv: kv[1], reverse=True)[: config.TOP_XP_COUNT]
-        if not ranking:
-            text = "هنوز کسی XP نگرفته."
-        else:
-            medals = ["🥇", "🥈", "🥉"]
-            lines = ["🏆 برترین‌های گروه (بر اساس XP):"]
-            for i, (uid, xp) in enumerate(ranking):
-                name = _user_display_names.get(uid, str(uid))
-                level, _into, _needed = _xp_progress(xp)
-                prefix = medals[i] if i < 3 else f"{i + 1}."
-                lines.append(f"{prefix} {name} — Lv.{level} | {xp} XP")
-            text = "\n".join(lines)
+        text = _topxp_text(chat_id, user.id)
         await query.edit_message_text(text, reply_markup=_build_help_markup())
         return
 
     if query.data == "econ:top":
         await query.answer()
         wallet = _wallet[chat_id]
-        top = sorted(wallet.items(), key=lambda kv: kv[1], reverse=True)[:10]
+        ranking = sorted(wallet.items(), key=lambda kv: kv[1], reverse=True)
+        ranking = [(uid, bal) for uid, bal in ranking if bal > 0]
+        top = ranking[:10]
         if not top:
             text = "هنوز هیچکس سکه‌ای نداره."
         else:
             medals = ["🥇", "🥈", "🥉"]
-            lines = ["🏆 پولدارترین اعضای گروه:"]
+            lines = [
+                "╔═══════════════════════════╗",
+                "    💰 𝐓𝐎𝐏 𝐖𝐀𝐋𝐋𝐄𝐓 💰",
+                "╚═══════════════════════════╝",
+                "",
+                f"👥 {len(ranking):,} نفر سکه دارن",
+                "",
+            ]
             for i, (uid, bal) in enumerate(top):
                 name = _user_display_names.get(uid, str(uid))
                 prefix = medals[i] if i < 3 else f"{i + 1}."
-                lines.append(f"{prefix} {name} — {bal} {config.CURRENCY_NAME}")
+                lines.append(f"{prefix} {name} — {bal:,} {config.CURRENCY_NAME}")
+            top_ids = {uid for uid, _b in top}
+            if user.id not in top_ids:
+                r_bal = wallet.get(user.id, 0)
+                if r_bal > 0:
+                    r_rank = next((i + 1 for i, (u, _b) in enumerate(ranking) if u == user.id), None)
+                    lines.append("")
+                    lines.append(f"⚡ رتبه‌ی تو: #{r_rank} — {r_bal:,} {config.CURRENCY_NAME}")
+            lines.append("")
+            lines.append("    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪")
             text = "\n".join(lines)
         await query.edit_message_text(text, reply_markup=_build_help_markup())
         return
@@ -8196,6 +8276,156 @@ async def _post_shutdown(application: Application):
 # «کلمه‌ی فرمان» کنار گذاشته می‌شه، هر چی بعدش بیاد (دلیل/دقیقه/آیدی) درست پردازش می‌شه.
 # نکته: کلماتی که همین الان به‌عنوان SETTING_KEYWORDS یا trigger اختصاصی استفاده شدن
 # (مثل «پروفایل من»، «روزانه»، «فروشگاه»، «نظرسنجی») اینجا تکرار نشدن تا تداخل نشه.
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 💾 بکاپ/ریستور دستی (مستقل از هر پلتفرم دیپلوی) - فقط برای مالک ربات، فقط پیوی
+#
+# چرا این قابلیت لازمه: وقتی مالک کد جدید رو توی گیت‌هاب آپلود می‌کنه و بعد از
+# سایت دیپلوی «ری‌اینستال» می‌زنه، پوشه‌ی کد با یه کلون تازه از ریپو جایگزین
+# می‌شه. فایل‌های *_state.json (که توی گیت نیستن - نباید هم باشن) با این
+# جایگزینی از بین می‌رن. تنها راهِ قابل‌اعتماد و مستقل از پلتفرم این‌ه که این
+# فایل‌ها، دقیقاً قبل از هر آپدیت، همراه با کدِ جدید توی همون آپلود گیت‌هاب قرار
+# بگیرن. این دستور همین کار رو ممکن می‌کنه: یه فایل zip از وضعیت فعلی می‌ده که
+# مالک می‌تونه مستقیم کنار فایل‌های کد، توی همون ریپو، آپلود کنه.
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _all_known_state_files() -> dict:
+    """همه‌ی مسیرهای *_STATE_FILE تعریف‌شده توی config.py رو برمی‌گردونه:
+    {اسم فایل (بدون مسیر): مسیر کامل فعلیش روی دیسک}. پویاست - یعنی اگه بعداً
+    یه ماژول جدید اضافه بشه و یه STATE_FILE جدید به config.py اضافه کنه، خودکار
+    پوشش داده می‌شه، بدون نیاز به دست‌زدن به این تابع."""
+    files = {}
+    for name in dir(config):
+        # توجه: خودِ "STATE_FILE" (فایل اصلی تنظیمات/لیست‌های مدیریتی) با
+        # endswith("_STATE_FILE") پیدا نمی‌شد چون زیرخط قبلش نداره - برای همین
+        # جداگانه چک شده؛ وگرنه مهم‌ترین فایل اصلاً بکاپ نمی‌گرفت.
+        if name == "STATE_FILE" or name.endswith("_STATE_FILE"):
+            path = getattr(config, name)
+            if isinstance(path, str):
+                files[os.path.basename(path)] = path
+    return files
+
+
+async def backup_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/backup - فقط توی پیوی و فقط برای مالک ربات. یه فایل zip از همه‌ی
+    فایل‌های دیتای فعلی (آمار/اقتصاد/تنظیمات/پروفایل و...) می‌فرسته."""
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat.type != "private" or not owner_panel.is_owner(user.id):
+        await update.effective_message.reply_text("این دستور فقط توی پیوی و فقط برای مالک ربات در دسترسه.")
+        return
+
+    # قبل از بکاپ، آخرین تغییرات حافظه‌ی همه‌ی ماژول‌ها (نه فقط bot.py) رو روی دیسک
+    # می‌نویسیم تا بکاپ واقعاً تازه و کامل باشه (نه دیتای چند ثانیه قبل‌تر)
+    for mod in (
+        autoreply_engine, economy_admin, economy_auction, economy_bank, economy_blackmarket,
+        economy_business, economy_city, economy_clothing, economy_core, economy_district,
+        economy_employment, economy_engine, economy_events, economy_games, economy_housing,
+        economy_infrastructure, economy_inventory, economy_jobs, economy_macro, economy_market,
+        economy_marriage, economy_missions, economy_partnership, economy_pet, economy_property,
+        economy_security, economy_stock, economy_supply, economy_theft, economy_trade,
+        economy_treasury, economy_underground, economy_vehicle, lock_engine, moderation_engine,
+        owner_panel, poll_engine, profile_engine, purge_engine, spam_engine,
+    ):
+        try:
+            await mod.save_state()
+        except Exception as e:
+            logger.warning(f"ذخیره‌ی state ماژول {mod.__name__} قبل از بکاپ ناموفق بود: {e}")
+    await save_state()
+
+    state_files = _all_known_state_files()
+    buf = io.BytesIO()
+    included = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for basename, path in state_files.items():
+            if os.path.exists(path):
+                zf.write(path, arcname=basename)
+                included += 1
+    buf.seek(0)
+
+    if included == 0:
+        await update.effective_message.reply_text("هنوز هیچ فایل دیتایی برای بکاپ گرفتن وجود نداره.")
+        return
+
+    stamp = _now_local().strftime("%Y%m%d_%H%M%S")
+    buf.name = f"digianti_backup_{stamp}.zip"
+    await update.effective_message.reply_document(
+        document=buf,
+        filename=buf.name,
+        caption=(
+            f"✅ بکاپ گرفته شد ({included} فایل).\n\n"
+            "📌 برای این‌که اطلاعات با آپدیت بعدی از بین نره:\n"
+            "این zip رو باز کن و فایل‌های توش رو دقیقاً کنار فایل‌های کد (ریشه‌ی ریپو)، "
+            "همراه با کد جدید، توی گیت‌هاب آپلود کن - طوری که این فایل‌ها هم جزوی از "
+            "همون آپلود باشن.\n\n"
+            "بعد از ری‌اینستال، اگه خواستی اطلاعات رو برگردونی، همین zip رو برای ربات "
+            "بفرست و روش ریپلای کن با دستور /restore."
+        ),
+    )
+
+
+async def restore_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/restore - فقط توی پیوی و فقط برای مالک، و فقط به‌صورت ریپلای روی فایل
+    zipِ گرفته‌شده از /backup. فایل‌های دیتا رو از توی zip می‌خونه و جایگزین
+    نسخه‌ی فعلی‌شون روی دیسک می‌کنه (فقط فایل‌هایی که اسمشون دقیقاً با یکی از
+    فایل‌های دیتای شناخته‌شده‌ی ربات یکی باشه - امنیت در برابر فایل‌های ناشناس)."""
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat.type != "private" or not owner_panel.is_owner(user.id):
+        await update.effective_message.reply_text("این دستور فقط توی پیوی و فقط برای مالک ربات در دسترسه.")
+        return
+
+    message = update.effective_message
+    doc = message.document or (message.reply_to_message.document if message.reply_to_message else None)
+    if not doc:
+        await message.reply_text(
+            "یه فایل zipِ بکاپ (خروجی /backup) بفرست یا روی پیامی که این فایل رو داره ریپلای بزن و /restore رو بفرست."
+        )
+        return
+
+    try:
+        tg_file = await context.bot.get_file(doc.file_id)
+        raw = await tg_file.download_as_bytearray()
+    except Exception as e:
+        await message.reply_text(f"دانلود فایل از تلگرام ناموفق بود: {e}")
+        return
+
+    known_files = _all_known_state_files()
+    restored, skipped = [], []
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            for info in zf.infolist():
+                basename = os.path.basename(info.filename)
+                if not basename or basename not in known_files:
+                    if basename:
+                        skipped.append(basename)
+                    continue
+                dest_path = known_files[basename]
+                with zf.open(info) as src, open(dest_path, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                restored.append(basename)
+    except zipfile.BadZipFile:
+        await message.reply_text("این فایل یه zip معتبر نیست.")
+        return
+
+    if not restored:
+        await message.reply_text("هیچ فایل شناخته‌شده‌ای توی این zip پیدا نشد؛ چیزی ریستور نشد.")
+        return
+
+    summary = f"✅ {len(restored)} فایل بازگردانی شد."
+    if skipped:
+        summary += f"\n⚠️ {len(skipped)} فایل ناشناس نادیده گرفته شد (برای امنیت)."
+    summary += (
+        "\n\n🔄 این فایل‌ها الان روی دیسک جایگزین شدن، ولی ربات هنوز با دیتای قبلیِ "
+        "توی حافظه کار می‌کنه. برای این‌که واقعاً اعمال بشه، باید ربات رو از پنل "
+        "هاستت ری‌استارت کنی (نه ری‌اینستال - فقط ری‌استارتِ ساده‌ی پروسه، که فایل‌های "
+        "دیسک رو دست نمی‌زنه، فقط دوباره می‌خونتشون)."
+    )
+    await message.reply_text(summary)
+
+
 PERSIAN_COMMAND_ALIASES = {
     # عمومی
     "شروع": start_command,
@@ -8302,6 +8532,10 @@ PERSIAN_COMMAND_ALIASES = {
     "پنل مالک": owner_panel.ownerpanel_command,
     "ورود ادمین": owner_panel.adminlogin_command,
     "تایید ادمین": owner_panel.claimadmin_command,
+    "بکاپ": backup_command,
+    "پشتیبان گیری": backup_command,
+    "بازگردانی": restore_command,
+    "ریستور": restore_command,
 
     # روشن/خاموش خوشامدگویی و پیام ترک (قبلاً فقط توی راهنما نوشته شده بود که
     # این دوتا معادل فارسی دارن، ولی واقعاً ثبت نشده بودن - الان درستن)
@@ -8662,6 +8896,9 @@ PERSIAN_COMMAND_ALIASES = {
 _ALIAS_MAX_WORDS = max((len(k.split()) for k in PERSIAN_COMMAND_ALIASES), default=1)
 
 
+
+
+
 def main():
     if config.BOT_TOKEN == "":
         raise SystemExit(
@@ -8801,6 +9038,10 @@ def main():
     app.add_handler(CommandHandler("adminlogin", owner_panel.adminlogin_command))
     app.add_handler(CommandHandler("claimadmin", owner_panel.claimadmin_command))
     app.add_handler(CallbackQueryHandler(owner_panel.panel_callback_handler, pattern=r"^op:"))
+
+    # 💾 بکاپ/ریستور دستیِ دیتا (مستقل از پلتفرم دیپلوی) - فقط پیوی مالک
+    app.add_handler(CommandHandler("backup", backup_command))
+    app.add_handler(CommandHandler("restore", restore_command))
 
     # پروفایل / XP / لقب اختصاصی
     app.add_handler(CommandHandler("profile", profile_command))

@@ -6,6 +6,9 @@ DIGIANTI ECONOMY LEADERBOARDS — فاز ۸ (Module 23)
 بقیه‌ی ماژول‌های Economy می‌خونه و لحظه‌ای Rank می‌سازه. برای گروه‌های خیلی
 بزرگ ممکنه کند بشه، ولی برای یه Bot گروه شخصی (طبق درخواست خودتون) کاملاً
 کافیه؛ اگه لازم شد، فازهای بعد می‌تونن Cache روش اضافه کنن.
+
+نمایش به‌صورت کارتِ لوکس (باکس عنوان + تعداد واجدین شرایط + واحدِ هر Category +
+رتبه‌ی خودِ کاربر اگه توی Top نباشه) - هماهنگ با سبکِ کارت‌های XP/Profile/Activity.
 """
 
 from __future__ import annotations
@@ -26,6 +29,24 @@ CATEGORY_ALIASES = {
     "دزد": "theft", "بازی": "game", "رپ": "reputation", "رپیوتیشن": "reputation",
     "دستاورد": "achievement",
 }
+
+# واحدِ نمایشیِ هر Category - کنار مقدار چاپ می‌شه تا عدد خشک نباشه.
+CATEGORY_UNITS = {
+    "wealth": config.CURRENCY_NAME,
+    "bank": config.CURRENCY_NAME,
+    "trading": config.CURRENCY_NAME,
+    "job": "سطح شغلی",
+    "city": config.CURRENCY_NAME,
+    "property": config.CURRENCY_NAME,
+    "pet": "برد",
+    "theft": "سرقت موفق",
+    "game": "برد",
+    "reputation": "امتیاز",
+    "achievement": "دستاورد",
+}
+
+DIVIDER = "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"
+BRAND_FOOTER = "    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪"
 
 
 def _known_users(chat_id: int) -> set[int]:
@@ -73,20 +94,8 @@ def _category_values(chat_id: int, category: str) -> dict[int, float]:
     return {}
 
 
-def _format_board(host, chat_id: int, values: dict[int, float], limit: int) -> list[str]:
-    ranking = sorted(values.items(), key=lambda kv: kv[1], reverse=True)
-    ranking = [(uid, v) for uid, v in ranking if v > 0][:limit]
-    medals = ["🥇", "🥈", "🥉"]
-    lines = []
-    for i, (uid, value) in enumerate(ranking):
-        name = host._user_display_names.get(uid, str(uid))
-        prefix = medals[i] if i < 3 else f"{i + 1}."
-        lines.append(f"{prefix} {name}: {value:,.0f}")
-    return lines
-
-
 async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """برترین‌ها [نوع] / /leaderboard <category>"""
+    """برترین‌ها [نوع] / /leaderboard <category> — کارتِ لوکسِ رتبه‌بندیِ اقتصادی."""
     host = _host_module()
     chat = update.effective_chat
     message = update.effective_message
@@ -104,15 +113,45 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         category = CATEGORY_ALIASES.get(arg, arg if arg in config.LEADERBOARD_CATEGORIES else "wealth")
 
     label = config.LEADERBOARD_CATEGORIES.get(category, "💰 ثروتمندترین")
+    unit = CATEGORY_UNITS.get(category, "")
     values = _category_values(chat.id, category)
     limit = getattr(config, "LEADERBOARD_DISPLAY_COUNT", 10)
-    lines = [label, ""]
-    board = _format_board(host, chat.id, values, limit)
-    lines.extend(board if board else ["هنوز کسی توی این رده‌بندی نیست."])
-    lines.append("")
+
+    ranking = sorted(values.items(), key=lambda kv: kv[1], reverse=True)
+    ranking = [(uid, v) for uid, v in ranking if v > 0]
+    top = ranking[:limit]
+    top_ids = {uid for uid, _v in top}
+    unit_part = f" {unit}" if unit else ""
+
+    medals = ["🥇", "🥈", "🥉"]
+    board_lines = []
+    for i, (uid, value) in enumerate(top):
+        name = host._user_display_names.get(uid, str(uid))
+        prefix = medals[i] if i < 3 else f"{i + 1}."
+        board_lines.append(f"{prefix} {name} — {value:,.0f}{unit_part}")
+
+    header_section = (
+        "╔═══════════════════════════╗\n"
+        "      🏆 𝐓𝐎𝐏 𝐄𝐂𝐎𝐍𝐎𝐌𝐘 🏆\n"
+        "╚═══════════════════════════╝\n\n"
+        f"{label}\n"
+        f"👥 {len(ranking):,} نفر واجد شرایط\n"
+    )
+    board_section = "\n" + ("\n".join(board_lines) if board_lines else "هنوز کسی توی این رده‌بندی نیست.")
+
+    footer_lines = []
+    requester = update.effective_user
+    if requester and requester.id not in top_ids:
+        r_value = dict(ranking).get(requester.id)
+        if r_value:
+            r_rank = next((i + 1 for i, (u, _v) in enumerate(ranking) if u == requester.id), None)
+            footer_lines.append(f"⚡ رتبه‌ی تو: #{r_rank} — {r_value:,.0f}{unit_part}")
+
     names = "، ".join(CATEGORY_ALIASES.keys())
-    lines.append(f"دسته‌های دیگه: «برترین‌ها [نوع]» — مثلاً {names}")
-    await message.reply_text("\n".join(lines))
+    footer_lines.append(f"📌 دسته‌های دیگه: «برترین‌ها [نوع]» — مثلاً {names}")
+    footer_section = "\n\n" + "\n".join(footer_lines) + "\n\n" + BRAND_FOOTER
+
+    await message.reply_text(header_section + board_section + footer_section)
 
 
 async def richest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -122,7 +161,7 @@ async def richest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def my_rank_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """رتبه اقتصاد / /myrank — رتبه‌ی شخصی توی چند دسته‌ی کلیدی."""
+    """رتبه اقتصاد / /myrank — رتبه‌ی شخصی توی چند دسته‌ی کلیدی، به‌صورت کارتِ لوکس."""
     host = _host_module()
     chat = update.effective_chat
     message = update.effective_message
@@ -131,19 +170,36 @@ async def my_rank_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     uid = update.effective_user.id
 
-    lines = ["📊 رتبه‌ی تو توی اقتصاد گروه:", ""]
+    rows = []
     for category in ("wealth", "job", "trading", "theft", "pet", "achievement"):
         values = _category_values(chat.id, category)
         if uid not in values or values[uid] <= 0:
             continue
         ranking = sorted(values.items(), key=lambda kv: kv[1], reverse=True)
         rank = next((i + 1 for i, (u, _v) in enumerate(ranking) if u == uid), None)
+        total = len(ranking)
         label = config.LEADERBOARD_CATEGORIES.get(category, category)
-        lines.append(f"{label}: رتبه‌ی {rank} از {len(ranking)} (مقدار: {values[uid]:,.0f})")
+        unit = CATEGORY_UNITS.get(category, "")
+        unit_part = f" {unit}" if unit else ""
+        frac = (total - rank) / (total - 1) if total > 1 else 1.0
+        bar = host._activity_luxury_bar(frac, width=10)
+        rows.append(
+            f"{label}\n"
+            f"   #{rank} از {total:,}  {bar}\n"
+            f"   مقدار: {values[uid]:,.0f}{unit_part}"
+        )
 
-    if len(lines) <= 2:
-        lines.append("هنوز توی هیچ رده‌بندی‌ای جایی نداری؛ شروع کن!")
-    await message.reply_text("\n".join(lines))
+    header_section = (
+        "╔═══════════════════════════╗\n"
+        "   📊 𝐌𝐘 𝐄𝐂𝐎𝐍𝐎𝐌𝐘 𝐑𝐀𝐍𝐊 📊\n"
+        "╚═══════════════════════════╝\n"
+    )
+    if not rows:
+        body = "\nهنوز توی هیچ رده‌بندی‌ای جایی نداری؛ شروع کن!\n"
+    else:
+        body = "\n" + f"\n{DIVIDER}\n".join(rows) + "\n"
+
+    await message.reply_text(header_section + body + "\n" + BRAND_FOOTER)
 
 
 def _host_module():

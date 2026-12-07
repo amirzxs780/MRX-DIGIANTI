@@ -950,7 +950,8 @@ async def lqab_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def toplqab_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/toplqab - لیست کاربرانی که لقب اختصاصی دارن (مرتب‌شده بر اساس XP)."""
+    """/toplqab - لیست کاربرانی که لقب اختصاصی دارن (مرتب‌شده بر اساس XP)، به‌صورت
+    کارتِ لوکس - هماهنگ با سبکِ باکسِ بقیه‌ی لیدربردهای گروه."""
     host = _host()
     chat = update.effective_chat
     message = update.effective_message
@@ -963,11 +964,21 @@ async def toplqab_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     titled.sort(key=lambda kv: host._xp[chat.id].get(kv[0], 0), reverse=True)
     medals = ["🥇", "🥈", "🥉"]
-    lines = ["🏷️ لقب‌های گروه:"]
+    lines = [
+        "╔═══════════════════════════╗",
+        "      🏷️ 𝐓𝐈𝐓𝐋𝐄𝐒 🏷️",
+        "╚═══════════════════════════╝",
+        "",
+        f"👥 {len(titled):,} نفر لقب اختصاصی دارن",
+        "",
+    ]
     for i, (uid, title) in enumerate(titled[:20]):
         name = host._user_display_names.get(uid, str(uid))
+        xp = host._xp[chat.id].get(uid, 0)
         prefix = medals[i] if i < 3 else f"{i + 1}."
-        lines.append(f"{prefix} {name} — «{title}»")
+        lines.append(f"{prefix} {name} — «{title}» (⭐ {xp:,} XP)")
+    lines.append("")
+    lines.append("    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪")
     await message.reply_text("\n".join(lines))
 
 
