@@ -175,7 +175,10 @@ async def my_rank_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         values = _category_values(chat.id, category)
         if uid not in values or values[uid] <= 0:
             continue
-        ranking = sorted(values.items(), key=lambda kv: kv[1], reverse=True)
+        # فقط کسایی که مقدارشون مثبته حساب می‌شن - دقیقاً همون معیاری که
+        # «برترین‌ها»/leaderboard_command برای «نفرِ واجد شرایط» استفاده می‌کنه،
+        # تا عدد #رتبه و «از X نفر» اینجا با اونجا یکی باشه.
+        ranking = sorted(((u, v) for u, v in values.items() if v > 0), key=lambda kv: kv[1], reverse=True)
         rank = next((i + 1 for i, (u, _v) in enumerate(ranking) if u == uid), None)
         total = len(ranking)
         label = config.LEADERBOARD_CATEGORIES.get(category, category)

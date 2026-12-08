@@ -340,8 +340,21 @@ def _default_econ_settings() -> dict:
         "daily_max": config.DAILY_REWARD_MAX,
         "activity_min": config.ACTIVITY_COIN_MIN,
         "activity_max": config.ACTIVITY_COIN_MAX,
-        "xp_min": config.XP_PER_MESSAGE_MIN,
-        "xp_max": config.XP_PER_MESSAGE_MAX,
+        # XP بر اساس نوع پیام (💬 متن / 🖼 عکس / 🎥 ویدیو / 🎞 گیف / 🌟 استیکر / 📎 سایر)
+        "xp_text_min": config.XP_PER_MESSAGE_MIN,
+        "xp_text_max": config.XP_PER_MESSAGE_MAX,
+        "xp_photo_min": config.XP_PHOTO_MIN,
+        "xp_photo_max": config.XP_PHOTO_MAX,
+        "xp_video_min": config.XP_VIDEO_MIN,
+        "xp_video_max": config.XP_VIDEO_MAX,
+        "xp_gif_min": config.XP_GIF_MIN,
+        "xp_gif_max": config.XP_GIF_MAX,
+        "xp_sticker_min": config.XP_STICKER_MIN,
+        "xp_sticker_max": config.XP_STICKER_MAX,
+        "xp_other_min": config.XP_OTHER_MIN,
+        "xp_other_max": config.XP_OTHER_MAX,
+        # مالک ربات این‌قدر برابرِ کاربر عادی XP می‌گیره
+        "owner_xp_multiplier": config.OWNER_XP_MULTIPLIER,
         "lottery_minutes": config.LOTTERY_DEFAULT_MINUTES,
     }
 
@@ -728,7 +741,16 @@ def load_state():
 
     for cid, settings in data.get("econ_settings", {}).items():
         merged = _default_econ_settings()
+        # مهاجرت از نسخه‌ی قدیمی: قبلاً XP هر پیام یه مقدار ثابت بود (xp_min/xp_max)،
+        # نه بر اساس نوع پیام. اگه گروهی قبلاً این‌ها رو دستی تنظیم کرده بود، همون
+        # مقدارش برای دسته‌ی «متن» حفظ می‌شه تا با آپدیت چیزی ازش گم نشه.
+        legacy_min = settings.pop("xp_min", None)
+        legacy_max = settings.pop("xp_max", None)
         merged.update(settings)
+        if legacy_min is not None and "xp_text_min" not in settings:
+            merged["xp_text_min"] = legacy_min
+        if legacy_max is not None and "xp_text_max" not in settings:
+            merged["xp_text_max"] = legacy_max
         _econ_settings[int(cid)] = merged
 
     for uid, v in data.get("dm_ai_enabled", {}).items():
@@ -2286,6 +2308,36 @@ def _terminator_message_kind(message) -> str:
     return "text"
 
 
+# نگاشتِ نوعِ پیام (خروجیِ _terminator_message_kind) به کلیدِ تنظیماتِ XP توی
+# _econ_settings؛ هر نوعی که اینجا نباشه (ویس/فایل/لوکیشن/...) می‌افته روی "xp_other".
+_XP_KIND_TO_ECON_KEY = {
+    "text": "xp_text",
+    "link": "xp_text",       # لینک هم یه پیام متنیه، فقط با لینک
+    "photo": "xp_photo",
+    "video": "xp_video",
+    "animation": "xp_gif",   # گیف/گیفت
+    "sticker": "xp_sticker",
+}
+
+
+def _xp_range_for_kind(chat_id: int, kind: str) -> tuple[int, int]:
+    """بازه‌ی XP (حداقل، حداکثر) این گروه برای این نوع پیام رو برمی‌گردونه."""
+    es = _econ_settings[chat_id]
+    base = _XP_KIND_TO_ECON_KEY.get(kind, "xp_other")
+    lo = es.get(f"{base}_min", config.XP_OTHER_MIN)
+    hi = es.get(f"{base}_max", config.XP_OTHER_MAX)
+    return lo, hi
+
+
+def _apply_owner_xp_multiplier(chat_id: int, uid: int, amount: int) -> int:
+    """مالک ربات (config.OWNER_IDS) روی XP نهایی (بعد از بوستِ فروشگاهی) این ضریب
+    رو می‌گیره - عدد ضریب از تنظیمات همین گروه میاد، پیش‌فرضش از config."""
+    if not amount or not owner_panel.is_owner(uid):
+        return amount
+    multiplier = _econ_settings[chat_id].get("owner_xp_multiplier", config.OWNER_XP_MULTIPLIER)
+    return round(amount * multiplier)
+
+
 def _terminator_avoid_repeat(profile: dict, candidates: list) -> str:
     if not candidates:
         candidates = ["😐 ..."]
@@ -2973,8 +3025,11 @@ async def track_chat_and_stats(update: Update, context: ContextTypes.DEFAULT_TYP
             es = _econ_settings[chat.id]
             if xp_on:
                 old_level, _, _ = _xp_progress(_xp[chat.id][user.id])
-                gained = random.randint(min(es["xp_min"], es["xp_max"]), max(es["xp_min"], es["xp_max"]))
+                kind = _terminator_message_kind(message)  # نوع پیام: متن/عکس/ویدیو/گیف/استیکر/سایر
+                xp_lo, xp_hi = _xp_range_for_kind(chat.id, kind)
+                gained = random.randint(min(xp_lo, xp_hi), max(xp_lo, xp_hi))
                 gained = economy_engine.apply_xp_multiplier(chat.id, user.id, gained)  # فاز ۲: تقویت XP فروشگاهی
+                gained = _apply_owner_xp_multiplier(chat.id, user.id, gained)  # مالک ربات: ضریب ویژه
                 _xp[chat.id][user.id] += gained
                 profile_engine.record_xp_gain(chat.id, user.id, gained, reason="activity")  # فاز ۳: تاریخچه‌ی XP
                 new_level, _, _ = _xp_progress(_xp[chat.id][user.id])
@@ -3095,7 +3150,9 @@ def _topxp_text(chat_id: int, requester_id: int | None = None) -> str:
     و رتبه‌ی خودِ کاربر اگه توی لیست اصلی نبود). منطقِ رتبه‌بندی (XP نزولی، سقفِ
     config.TOP_XP_COUNT) دقیقاً همون قبلیه - فقط نمایشش کامل‌تر شده، ترتیب دست‌نخورده.
     هم ‎/topxp و هم دکمه‌ی xp:top از همین یه تابع استفاده می‌کنن تا دوجا تکرار نشه."""
-    ranking = sorted(_xp[chat_id].items(), key=lambda kv: kv[1], reverse=True)
+    # فقط کسایی که XP > 0 دارن حساب می‌شن - وگرنه کسی که فقط یه‌بار پروفایلش چک شده
+    # (و همین باعث شده defaultdict یه ورودیِ ۰ براش بسازه) جزو «عضو توی رتبه‌بندی» حساب می‌شه.
+    ranking = sorted(((u, x) for u, x in _xp[chat_id].items() if x > 0), key=lambda kv: kv[1], reverse=True)
     if not ranking:
         return "هنوز کسی XP نگرفته. مطمئن شو «سیستم XP، Level و پروفایل» توی ‎/menu روشنه."
 
@@ -3324,9 +3381,13 @@ ACTIVITY_METRIC_LABELS = {"messages": "پیام", "xp": "XP", "score": "امتی
 def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int = None) -> str:
     """کارتِ لوکسِ Top Active - هماهنگ با سبکِ باکسِ ╔═╗ بقیه‌ی کارت‌های گروه
     (XP / Profile / Activity) تا سراسر ربات یه زبانِ بصریِ یکدست داشته باشه."""
-    ranking = _activity_leaderboard(chat_id, period, metric)
-    if not ranking:
+    # _activity_leaderboard خودش روی limit می‌بُره (پیش‌فرض ACTIVITY_LEADERBOARD_SIZE)،
+    # پس برای اینکه «👥 X نفر فعال» واقعاً کل جمعیتِ فعال باشه نه فقط اندازه‌ی Top،
+    # یه‌بار با یه سقفِ خیلی بزرگ می‌گیریمش و خودمون روی نمایش می‌بُریم.
+    full_ranking = _activity_leaderboard(chat_id, period, metric, limit=1_000_000)
+    if not full_ranking:
         return "هنوز داده‌ای برای این بازه ثبت نشده."
+    ranking = full_ranking[: config.ACTIVITY_LEADERBOARD_SIZE]
 
     medals = ["🥇", "🥈", "🥉"]
     unit = ACTIVITY_METRIC_LABELS.get(metric, "")
@@ -3336,7 +3397,7 @@ def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int 
         "╚═══════════════════════════╝",
         "",
         f"📅 {ACTIVITY_PERIOD_LABELS[period]}  ·  📏 {unit}",
-        f"👥 {len(ranking):,} نفر فعال",
+        f"👥 {len(full_ranking):,} نفر فعال",
         "",
     ]
     for i, (uid, val) in enumerate(ranking):
@@ -3345,7 +3406,7 @@ def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int 
         lines.append(f"{prefix} {name} — {val:,} {unit}")
 
     if requester_id:
-        requester_rank = next((i + 1 for i, (u, _v) in enumerate(ranking) if u == requester_id), None)
+        requester_rank = next((i + 1 for i, (u, _v) in enumerate(full_ranking) if u == requester_id), None)
         if requester_rank:
             lines.append("")
             lines.append(f"⚡ رتبه‌ی تو: #{requester_rank}")
@@ -3357,17 +3418,18 @@ def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int 
 
 def _streaks_leaderboard_text(chat_id: int) -> str:
     """کارتِ لوکسِ استریک‌های فعال - همون سبکِ باکسِ یکدستِ بقیه‌ی لیدربردها."""
-    ranking = sorted(_streaks[chat_id].items(), key=lambda kv: kv[1].get("current", 0), reverse=True)
-    ranking = [(uid, s) for uid, s in ranking if s.get("current", 0) > 0][: config.ACTIVITY_LEADERBOARD_SIZE]
-    if not ranking:
+    full_ranking = sorted(_streaks[chat_id].items(), key=lambda kv: kv[1].get("current", 0), reverse=True)
+    full_ranking = [(uid, s) for uid, s in full_ranking if s.get("current", 0) > 0]
+    if not full_ranking:
         return "هنوز هیچکس Streak فعالی نداره."
+    ranking = full_ranking[: config.ACTIVITY_LEADERBOARD_SIZE]
     medals = ["🥇", "🥈", "🥉"]
     lines = [
         "╔═══════════════════════════╗",
         "        🔥 𝐒𝐓𝐑𝐄𝐀𝐊𝐒 🔥",
         "╚═══════════════════════════╝",
         "",
-        f"👥 {len(ranking):,} نفر استریک فعال دارن",
+        f"👥 {len(full_ranking):,} نفر استریک فعال دارن",
         "",
     ]
     for i, (uid, s) in enumerate(ranking):
@@ -3941,7 +4003,9 @@ async def setlevelall_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 _ECON_SETTING_KEYS = (
-    "daily_min", "daily_max", "activity_min", "activity_max", "xp_min", "xp_max", "lottery_minutes",
+    "daily_min", "daily_max", "activity_min", "activity_max", "lottery_minutes", "owner_xp_multiplier",
+    "xp_text_min", "xp_text_max", "xp_photo_min", "xp_photo_max", "xp_video_min", "xp_video_max",
+    "xp_gif_min", "xp_gif_max", "xp_sticker_min", "xp_sticker_max", "xp_other_min", "xp_other_max",
 )
 
 
@@ -5715,7 +5779,7 @@ async def _execute_pending_panel_action(update: Update, context: ContextTypes.DE
             await _reply("این اکشن فقط برای ادمین‌های مجازه.")
             return
         key = action.split(":", 1)[1]
-        if key not in _ECON_KEY_ORDER:
+        if key not in _ECON_ALL_KEYS:
             await _reply("این تنظیم دیگه معتبر نیست. (لغو شد؛ دوباره از پنل بزن)")
             return
         text = (message.text or "").strip()
@@ -6601,35 +6665,77 @@ async def _build_category_markup(
     return InlineKeyboardMarkup(rows)
 
 
+# کلیدهای پنل اصلیِ اقتصاد (داخل همین صفحه دیده می‌شن)
 _ECON_KEY_ORDER = [
-    "daily_min", "daily_max", "activity_min", "activity_max", "xp_min", "xp_max", "lottery_minutes",
+    "daily_min", "daily_max", "activity_min", "activity_max", "lottery_minutes", "owner_xp_multiplier",
 ]
+# کلیدهای XP بر اساس نوع پیام - زیرصفحه‌ی جدا («✨ XP بر اساس نوع پیام») چون تعدادشون زیاده
+_ECON_XP_TYPE_ORDER = [
+    "xp_text_min", "xp_text_max",
+    "xp_photo_min", "xp_photo_max",
+    "xp_video_min", "xp_video_max",
+    "xp_gif_min", "xp_gif_max",
+    "xp_sticker_min", "xp_sticker_max",
+    "xp_other_min", "xp_other_max",
+]
+# همه‌ی کلیدهای معتبر (برای اعتبارسنجی ورودی عدد، صرف‌نظر از اینکه توی کدوم صفحه‌ن)
+_ECON_ALL_KEYS = set(_ECON_KEY_ORDER) | set(_ECON_XP_TYPE_ORDER)
+
 _ECON_STEP = {
     "daily_min": 5, "daily_max": 5,
     "activity_min": 1, "activity_max": 1,
-    "xp_min": 1, "xp_max": 1,
     "lottery_minutes": 1,
+    "owner_xp_multiplier": 1,
+    "xp_text_min": 1, "xp_text_max": 1,
+    "xp_photo_min": 1, "xp_photo_max": 1,
+    "xp_video_min": 1, "xp_video_max": 1,
+    "xp_gif_min": 1, "xp_gif_max": 1,
+    "xp_sticker_min": 1, "xp_sticker_max": 1,
+    "xp_other_min": 1, "xp_other_max": 1,
 }
 _ECON_FLOOR = {
     "daily_min": 0, "daily_max": 0,
     "activity_min": 0, "activity_max": 0,
-    "xp_min": 0, "xp_max": 0,
     "lottery_minutes": 1,
+    "owner_xp_multiplier": 1,
+    "xp_text_min": 0, "xp_text_max": 0,
+    "xp_photo_min": 0, "xp_photo_max": 0,
+    "xp_video_min": 0, "xp_video_max": 0,
+    "xp_gif_min": 0, "xp_gif_max": 0,
+    "xp_sticker_min": 0, "xp_sticker_max": 0,
+    "xp_other_min": 0, "xp_other_max": 0,
 }
 _ECON_CEIL = {
     "daily_min": 100000, "daily_max": 100000,
     "activity_min": 1000, "activity_max": 1000,
-    "xp_min": 1000, "xp_max": 1000,
     "lottery_minutes": 1440,
+    "owner_xp_multiplier": 50,
+    "xp_text_min": 1000, "xp_text_max": 1000,
+    "xp_photo_min": 1000, "xp_photo_max": 1000,
+    "xp_video_min": 1000, "xp_video_max": 1000,
+    "xp_gif_min": 1000, "xp_gif_max": 1000,
+    "xp_sticker_min": 1000, "xp_sticker_max": 1000,
+    "xp_other_min": 1000, "xp_other_max": 1000,
 }
 _ECON_LABELS = {
     "daily_min": "🪙 حداقل پاداش روزانه",
     "daily_max": "🪙 حداکثر پاداش روزانه",
     "activity_min": "⚡ حداقل سکه‌ی فعالیت هر پیام",
     "activity_max": "⚡ حداکثر سکه‌ی فعالیت هر پیام",
-    "xp_min": "✨ حداقل XP هر پیام",
-    "xp_max": "✨ حداکثر XP هر پیام",
     "lottery_minutes": "🎁 مدت پیش‌فرض قرعه کشی (دقیقه)",
+    "owner_xp_multiplier": "👑 ضریب XP مالک ربات (برابرِ کاربر عادی)",
+    "xp_text_min": "💬 حداقل XP پیام متنی",
+    "xp_text_max": "💬 حداکثر XP پیام متنی",
+    "xp_photo_min": "🖼 حداقل XP عکس",
+    "xp_photo_max": "🖼 حداکثر XP عکس",
+    "xp_video_min": "🎥 حداقل XP ویدیو",
+    "xp_video_max": "🎥 حداکثر XP ویدیو",
+    "xp_gif_min": "🎞 حداقل XP گیف/گیفت",
+    "xp_gif_max": "🎞 حداکثر XP گیف/گیفت",
+    "xp_sticker_min": "🌟 حداقل XP استیکر",
+    "xp_sticker_max": "🌟 حداکثر XP استیکر",
+    "xp_other_min": "📎 حداقل XP سایر (ویس/فایل/...)",
+    "xp_other_max": "📎 حداکثر XP سایر (ویس/فایل/...)",
 }
 _SHOP_PRICE_STEP = 10
 _SHOP_PRICE_FLOOR = 5
@@ -6661,6 +6767,13 @@ def _econ_admin_header(chat_id: int, view: str = "main") -> str:
             box_top + "┃ 🔌 روشن/خاموش‌کردن بخش‌ها\n" + box_group + box_bottom +
             "هر بخش اقتصاد رو جدا روشن یا خاموش کن. اگه کلید سراسری خاموش باشه، کل اقتصاد گروه از کار می‌افته."
         )
+    if view == "xptypes":
+        return (
+            box_top + "┃ ✨ XP بر اساس نوع پیام\n" + box_group + box_bottom +
+            "برای هر نوع پیام یه بازه‌ی XP جدا تعیین کن (هر بار یه عدد تصادفیِ توی همون "
+            "بازه به کاربر داده می‌شه). روی «✏️ وارد کردن عدد» بزن و عدد جدید رو بفرست.\n"
+            "👑 ضریب XP مالک ربات از صفحه‌ی اصلیِ پنل اقتصاد قابل‌تنظیمه."
+        )
     return (
         box_top + "┃ اقتصاد • XP • قرعه‌کشی\n" + box_group + box_bottom +
         "روی «✏️ وارد کردن عدد» بزن و همون لحظه عدد موردنظرت رو بفرست.\n"
@@ -6677,6 +6790,18 @@ def _build_econ_admin_markup(chat_id: int, view: str = "main") -> InlineKeyboard
         return _build_econ_quick_markup(chat_id)
     if view == "modules":
         return _build_econ_modules_markup(chat_id)
+    if view == "xptypes":
+        es = _econ_settings[chat_id]
+        rows = []
+        for key in _ECON_XP_TYPE_ORDER:
+            rows.append(
+                [
+                    InlineKeyboardButton(f"{_ECON_LABELS[key]}: {es[key]}", callback_data="noop"),
+                    InlineKeyboardButton("✏️ وارد کردن عدد", callback_data=f"ask:econ_set:{key}"),
+                ]
+            )
+        rows.append([InlineKeyboardButton("🔙 بازگشت به پنل اقتصاد", callback_data="econv:main")])
+        return InlineKeyboardMarkup(rows)
 
     es = _econ_settings[chat_id]
     rows = []
@@ -6687,6 +6812,11 @@ def _build_econ_admin_markup(chat_id: int, view: str = "main") -> InlineKeyboard
                 InlineKeyboardButton("✏️ وارد کردن عدد", callback_data=f"ask:econ_set:{key}"),
             ]
         )
+    rows.append(
+        [
+            InlineKeyboardButton("✨ XP بر اساس نوع پیام", callback_data="econv:xptypes"),
+        ]
+    )
     rows.append(
         [
             InlineKeyboardButton("🛒 مدیریت فروشگاه", callback_data="econv:shop"),
@@ -6821,7 +6951,7 @@ async def _handle_econ_admin_callback(query, chat_id: int, data: str):
 
     if prefix == "econset":
         key = parts[1] if len(parts) > 1 else ""
-        if key not in _ECON_KEY_ORDER:
+        if key not in _ECON_ALL_KEYS:
             await query.answer()
             return
         try:
@@ -6848,8 +6978,8 @@ async def _handle_econ_admin_callback(query, chat_id: int, data: str):
                 ]
             ]
             await query.edit_message_text(
-                "مطمئنی می‌خوای تنظیمات خودکار اقتصاد این گروه (پاداش روزانه، سکه‌ی فعالیت، XP، مدت قرعه‌کشی) "
-                "به مقدار پیش‌فرض برگرده؟",
+                "مطمئنی می‌خوای تنظیمات خودکار اقتصاد این گروه (پاداش روزانه، سکه‌ی فعالیت، XP هر نوع پیام، "
+                "ضریب XP مالک، مدت قرعه‌کشی) به مقدار پیش‌فرض برگرده؟",
                 reply_markup=InlineKeyboardMarkup(confirm_rows),
             )
             return
@@ -7046,8 +7176,11 @@ ECON_ADMIN_HELP_TEXT = (
     "┃ کلیدها:\n"
     "┃ daily_min • daily_max\n"
     "┃ activity_min • activity_max\n"
-    "┃ xp_min • xp_max\n"
-    "┃ lottery_minutes\n"
+    "┃ lottery_minutes • owner_xp_multiplier\n"
+    "┃ xp_text_min/max • xp_photo_min/max\n"
+    "┃ xp_video_min/max • xp_gif_min/max\n"
+    "┃ xp_sticker_min/max • xp_other_min/max\n"
+    "┃ › یا از پنل → «✨ XP بر اساس نوع پیام»\n"
     "┗━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
 
     "┏━━━『 🛒 فروشگاه 』━━━┓\n"
