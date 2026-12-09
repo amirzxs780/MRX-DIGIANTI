@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۱۰ (تکمیلِ بخشِ ۵): انواعِ کسب‌وکارِ تازه + توسعه‌ی شعبه
+XERON V18 — تست‌های فاز ۱۰ (تکمیلِ بخشِ ۵): انواعِ کسب‌وکارِ تازه + توسعه‌ی شعبه
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_business_phase10 -v
@@ -60,7 +60,7 @@ def _reset_all():
     economy_business._businesses.clear()
     economy_business._next_id.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_biz10_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_biz10_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۱۷ (تکمیلِ بخشِ ۳): حسابِ بانکیِ جداگانه‌ی کسب‌وکار
+XERON V18 — تست‌های فاز ۱۷ (تکمیلِ بخشِ ۳): حسابِ بانکیِ جداگانه‌ی کسب‌وکار
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_business_account -v
@@ -54,7 +54,7 @@ def _reset_all():
     economy_business._businesses.clear()
     economy_business._next_id.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_bizacct_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_bizacct_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -172,7 +172,7 @@ class PersistenceTest(unittest.TestCase):
         b["account_balance"] = 4200
         b["profit_routing"] = "account"
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_bizacct_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_bizacct_state_")
         old_state_file = economy_business.STATE_FILE
         economy_business.STATE_FILE = os.path.join(tmp_dir, "business_state.json")
         try:

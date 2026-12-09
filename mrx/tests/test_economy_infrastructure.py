@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۶ (زیرساختِ شهریِ گروه): economy_infrastructure
+XERON V18 — تست‌های فاز ۶ (زیرساختِ شهریِ گروه): economy_infrastructure
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_infrastructure -v
@@ -54,7 +54,7 @@ def _reset_all():
 
     economy_infrastructure._infra.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_infra_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_infra_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -156,7 +156,7 @@ class InfrastructureTest(unittest.TestCase):
         arun(economy_core.add_coins(CHAT, UID, 100_000, kind="REWARD"))
         arun(economy_infrastructure.contribute(CHAT, UID, "roads", 5000))
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_infra_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_infra_state_")
         old_state_file = economy_infrastructure.STATE_FILE
         economy_infrastructure.STATE_FILE = os.path.join(tmp_dir, "infra_state.json")
         try:

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۵ (بانک و حسابداری): economy_accounting
+XERON V18 — تست‌های فاز ۵ (بانک و حسابداری): economy_accounting
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_accounting -v
@@ -59,7 +59,7 @@ def _reset_all():
     economy_business._next_id.clear()
     economy_bank._loans.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_acct_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_acct_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 

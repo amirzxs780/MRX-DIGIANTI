@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۸ (تجارت، واردات و صادرات): economy_trade
+XERON V18 — تست‌های فاز ۸ (تجارت، واردات و صادرات): economy_trade
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_trade -v
@@ -65,7 +65,7 @@ def _reset_all():
     economy_trade._contracts.clear()
     economy_trade._next_contract_id.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_trade_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_trade_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -214,7 +214,7 @@ class SupplyContractTest(unittest.TestCase):
         arun(economy_trade.bulk_buy(CHAT, SELLER, COMMODITY, 50))
         c = economy_trade.offer_contract(CHAT, SELLER, BUYER, COMMODITY, 20, 150)
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_trade_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_trade_state_")
         old_state_file = economy_trade.STATE_FILE
         economy_trade.STATE_FILE = os.path.join(tmp_dir, "trade_state.json")
         try:

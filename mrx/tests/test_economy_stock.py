@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۳ (بازار سرمایه): economy_stock
+XERON V18 — تست‌های فاز ۳ (بازار سرمایه): economy_stock
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_stock -v
@@ -73,7 +73,7 @@ def _reset_all():
             deduped.append(fn)
     economy_core._net_worth_sources[:] = deduped
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_stock_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_stock_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -284,7 +284,7 @@ class StockExchangeTest(unittest.TestCase):
         arun(economy_core.add_coins(CHAT, INVESTOR, 1_000_000, kind="REWARD"))
         arun(economy_stock.buy_shares(CHAT, INVESTOR, cid, 15))
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_stock_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_stock_state_")
         old_state_file = economy_stock.STATE_FILE
         economy_stock.STATE_FILE = os.path.join(tmp_dir, "stock_state.json")
         try:

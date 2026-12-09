@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۱۹ (تکمیلِ بخشِ۱۴ + بخشِ۱۶: رویدادهایِ باقی‌مانده + مدیریتِ بازار)
+XERON V18 — تست‌های فاز ۱۹ (تکمیلِ بخشِ۱۴ + بخشِ۱۶: رویدادهایِ باقی‌مانده + مدیریتِ بازار)
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_market_admin_phase19 -v
@@ -139,7 +139,7 @@ class MarketFreezeTest(unittest.TestCase):
     def test_save_load_round_trip_for_frozen_state(self):
         import tempfile
         economy_market.set_frozen(CHAT, True)
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_market_frozen_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_market_frozen_state_")
         old_state_file = economy_market.STATE_FILE
         economy_market.STATE_FILE = os.path.join(tmp_dir, "market_state.json")
         try:

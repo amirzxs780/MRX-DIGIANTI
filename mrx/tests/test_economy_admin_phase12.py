@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۱۲ (تکمیلِ بخشِ ۱۶): پنلِ مدیریتِ اقتصاد
+XERON V18 — تست‌های فاز ۱۲ (تکمیلِ بخشِ ۱۶): پنلِ مدیریتِ اقتصاد
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_admin_phase12 -v
@@ -61,7 +61,7 @@ def _reset_all():
     economy_bank._interest_multiplier.clear()
     economy_bank._credit_min_override.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_admin12_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_admin12_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -211,7 +211,7 @@ class BankAdminOverridesTest(unittest.TestCase):
         economy_bank.set_interest_multiplier(CHAT, 1.8)
         economy_bank.set_credit_min_for_loan(CHAT, 550)
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_bank_admin_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_bank_admin_state_")
         old_state_file = economy_bank.STATE_FILE
         economy_bank.STATE_FILE = os.path.join(tmp_dir, "bank_state.json")
         try:

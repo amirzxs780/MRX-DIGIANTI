@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۹ (قراردادهایِ شراکت): economy_partnership
+XERON V18 — تست‌های فاز ۹ (قراردادهایِ شراکت): economy_partnership
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_partnership -v
@@ -61,7 +61,7 @@ def _reset_all():
     economy_partnership._proposals.clear()
     economy_partnership._next_proposal_id.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_partner_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_partner_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -233,7 +233,7 @@ class FormattersAndMiscTest(unittest.TestCase):
         b = _make_business(CHAT, OWNER)
         p = economy_partnership.propose(CHAT, OWNER, b["id"], PARTNER, 0.25)
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_partner_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_partner_state_")
         old_state_file = economy_partnership.STATE_FILE
         economy_partnership.STATE_FILE = os.path.join(tmp_dir, "partner_state.json")
         try:

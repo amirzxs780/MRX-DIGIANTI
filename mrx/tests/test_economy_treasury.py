@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۷ (مالیات و دولت): economy_treasury
+XERON V18 — تست‌های فاز ۷ (مالیات و دولت): economy_treasury
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_treasury -v
@@ -63,7 +63,7 @@ def _reset_all():
     economy_treasury._treasury.clear()
     economy_jobs._current_job.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_treasury_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_treasury_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -258,7 +258,7 @@ class FormattersTest(unittest.TestCase):
         economy_treasury.spend(CHAT, 1000, purpose="test")
         economy_treasury.set_income_tax_rate(CHAT, 0.1)
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_treasury_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_treasury_state_")
         old_state_file = economy_treasury.STATE_FILE
         economy_treasury.STATE_FILE = os.path.join(tmp_dir, "treasury_state.json")
         try:

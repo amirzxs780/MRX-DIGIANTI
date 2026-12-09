@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V17 - تست‌های خودکار Economy Core (فاز ۶/۹/۱۰ آدیت)
+XERON V17 - تست‌های خودکار Economy Core (فاز ۶/۹/۱۰ آدیت)
 ====================================================================
 این تست‌ها هم‌زمانی (Race Condition)، Idempotency، و یکپارچگی داده رو روی
 economy_core.py و فیکس‌های Phase 2/3 (profile_engine.grant_rewards_for_unlocked،
@@ -53,7 +53,7 @@ import poll_engine  # noqa: E402
 import economy_missions  # noqa: E402
 
 
-_JOURNAL_TEST_DIR = tempfile.mkdtemp(prefix="dignanti_journal_")
+_JOURNAL_TEST_DIR = tempfile.mkdtemp(prefix="XERON_journal_")
 
 
 def _reset_economy_core_state():
@@ -360,7 +360,7 @@ class PersistenceTest(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
         _reset_economy_core_state()
-        self.tmpdir = tempfile.mkdtemp(prefix="dignanti_test_")
+        self.tmpdir = tempfile.mkdtemp(prefix="XERON_test_")
         self._orig_state_file = economy_core.STATE_FILE
         economy_core.STATE_FILE = os.path.join(self.tmpdir, "economy_core_state.json")
 
@@ -484,7 +484,7 @@ class RollbackConcurrencyTest(unittest.IsolatedAsyncioTestCase):
 class IdempotencyAfterPruningTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         _reset_economy_core_state()
-        self.tmpdir = tempfile.mkdtemp(prefix="dignanti_test_prune_")
+        self.tmpdir = tempfile.mkdtemp(prefix="XERON_test_prune_")
         self._orig_state_file = economy_core.STATE_FILE
         economy_core.STATE_FILE = os.path.join(self.tmpdir, "economy_core_state.json")
 
@@ -566,7 +566,7 @@ class WalletJournalRecoveryTest(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
         _reset_economy_core_state()
-        self.tmpdir = tempfile.mkdtemp(prefix="dignanti_test_journal_")
+        self.tmpdir = tempfile.mkdtemp(prefix="XERON_test_journal_")
         self._orig_state_file = economy_core.STATE_FILE
         economy_core.STATE_FILE = os.path.join(self.tmpdir, "economy_core_state.json")
 

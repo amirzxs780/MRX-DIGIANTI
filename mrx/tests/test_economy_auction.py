@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های مزایده (economy_auction)
+XERON V18 — تست‌های مزایده (economy_auction)
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_auction -v
@@ -62,7 +62,7 @@ def _reset_all():
     economy_auction._next_auction_id.clear()
     economy_auction._auction_locks.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_auction_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_auction_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -253,7 +253,7 @@ class AuctionEngineTest(unittest.TestCase):
         arun(economy_core.add_coins(CHAT, BIDDER_A, 10_000, kind="REWARD"))
         arun(economy_auction.place_bid(CHAT, BIDDER_A, a["id"], 1500))
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_auction_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_auction_state_")
         old_state_file = economy_auction.STATE_FILE
         economy_auction.STATE_FILE = os.path.join(tmp_dir, "auction_state.json")
         try:

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۱۵ (تکمیلِ بخشِ ۹): استخدامِ کاربرانِ واقعی
+XERON V18 — تست‌های فاز ۱۵ (تکمیلِ بخشِ ۹): استخدامِ کاربرانِ واقعی
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_employment -v
@@ -61,7 +61,7 @@ def _reset_all():
     economy_employment._applications.clear()
     economy_employment._next_app_id.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_employment_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_employment_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -246,7 +246,7 @@ class FormattersAndMiscTest(unittest.TestCase):
         b = _make_business(CHAT, OWNER)
         a = economy_employment.apply(CHAT, APPLICANT, OWNER, b["id"])
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_employment_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_employment_state_")
         old_state_file = economy_employment.STATE_FILE
         economy_employment.STATE_FILE = os.path.join(tmp_dir, "employment_state.json")
         try:

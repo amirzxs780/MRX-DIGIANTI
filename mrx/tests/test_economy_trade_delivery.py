@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۲۰ (زمانِ تحویلِ قراردادِ تجاری)
+XERON V18 — تست‌های فاز ۲۰ (زمانِ تحویلِ قراردادِ تجاری)
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_trade_delivery -v
@@ -57,7 +57,7 @@ def _reset_all():
     economy_trade._contracts.clear()
     economy_trade._next_contract_id.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_delivery_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_delivery_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 

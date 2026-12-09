@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۶ (بازارِ مسکنِ پویا): economy_housing
+XERON V18 — تست‌های فاز ۶ (بازارِ مسکنِ پویا): economy_housing
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_housing -v
@@ -116,7 +116,7 @@ class HousingMarketTest(unittest.TestCase):
         economy_housing._last_tick_ts[CHAT] -= config.HOUSING_TICK_INTERVAL_SECONDS * 2
         mult_before = economy_housing.get_multiplier(CHAT, DISTRICT)
 
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_housing_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_housing_state_")
         old_state_file = economy_housing.STATE_FILE
         economy_housing.STATE_FILE = os.path.join(tmp_dir, "housing_state.json")
         try:

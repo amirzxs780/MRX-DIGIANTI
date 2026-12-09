@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۲۰ (مزایده‌ی سهام و کالا)
+XERON V18 — تست‌های فاز ۲۰ (مزایده‌ی سهام و کالا)
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_auction_phase20 -v
@@ -70,7 +70,7 @@ def _reset_all():
     economy_auction._next_auction_id.clear()
     economy_auction._auction_locks.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_auction20_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_auction20_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 

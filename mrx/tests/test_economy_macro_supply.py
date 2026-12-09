@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۲ (Living Economy Engine): economy_supply + economy_macro
+XERON V18 — تست‌های فاز ۲ (Living Economy Engine): economy_supply + economy_macro
 ========================================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_macro_supply -v
@@ -70,7 +70,7 @@ def _reset_all():
 
     economy_jobs._current_job.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_macro_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_macro_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
@@ -145,7 +145,7 @@ class SupplyEngineTest(unittest.TestCase):
         self.assertEqual(price_other, float(config.COMMODITIES[COMMODITY]["base_price"]))
 
     def test_save_load_round_trip(self):
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_supply_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_supply_state_")
         old_state_file = economy_supply.STATE_FILE
         economy_supply.STATE_FILE = os.path.join(tmp_dir, "supply_state.json")
         try:
@@ -239,7 +239,7 @@ class MacroEngineTest(unittest.TestCase):
         self.assertEqual(snap_other["period_gdp"], 0.0)
 
     def test_save_load_round_trip(self):
-        tmp_dir = tempfile.mkdtemp(prefix="dignanti_macro_state_")
+        tmp_dir = tempfile.mkdtemp(prefix="XERON_macro_state_")
         old_state_file = economy_macro.STATE_FILE
         economy_macro.STATE_FILE = os.path.join(tmp_dir, "macro_state.json")
         try:

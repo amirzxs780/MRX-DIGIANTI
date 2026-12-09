@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI V18 — تست‌های فاز ۴ (توسعه‌ی کسب‌وکار): مواد اولیه + ورشکستگی
+XERON V18 — تست‌های فاز ۴ (توسعه‌ی کسب‌وکار): مواد اولیه + ورشکستگی
 ================================================================
 اجرا (از ریشه‌ی پروژه - پوشه‌ی mrx):
     python3 -m unittest tests.test_economy_business_phase4 -v
@@ -63,7 +63,7 @@ def _reset_all():
     economy_supply._total_demand.clear()
     economy_supply._total_supply.clear()
 
-    journal_dir = tempfile.mkdtemp(prefix="dignanti_biz4_test_journal_")
+    journal_dir = tempfile.mkdtemp(prefix="XERON_biz4_test_journal_")
     economy_core.WALLET_JOURNAL_FILE = os.path.join(journal_dir, "wallet_journal.jsonl")
 
 
