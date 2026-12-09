@@ -1081,7 +1081,7 @@ def _format_duration_fa(seconds: float) -> str:
 
 
 def _get_theme(chat_id: int) -> dict:
-    """تمِ فعال این گروه رو برمی‌گردونه (پیش‌فرض: digianti اگه هنوز چیزی انتخاب نشده یا
+    """تمِ فعال این گروه رو برمی‌گردونه (پیش‌فرض: XERON اگه هنوز چیزی انتخاب نشده یا
     مقدار ذخیره‌شده دیگه معتبر نباشه)."""
     theme_key = _chat_theme.get(chat_id, config.DEFAULT_MESSAGE_THEME)
     return config.MESSAGE_THEMES.get(theme_key, config.MESSAGE_THEMES[config.DEFAULT_MESSAGE_THEME])
@@ -1091,7 +1091,7 @@ def _is_boxed_theme(chat_id: int) -> bool:
     """فقط تمِ «دیجی‌انتی» (پیش‌فرض) از کاراکتر ┃ به‌عنوان قاب تزیینی دور پیام‌هاش
     استفاده می‌کنه؛ تم‌های «مینیمال» و «پرانرژی» اصلاً قاب ندارن. این تابع برای اینه
     که خط یوزرنیم/مدت‌حضور رو هماهنگ با سبک تمِ فعلیِ همون گروه بسازیم."""
-    return _chat_theme.get(chat_id, config.DEFAULT_MESSAGE_THEME) == "digianti"
+    return _chat_theme.get(chat_id, config.DEFAULT_MESSAGE_THEME) == "XERON"
 
 
 def _welcome_leave_placeholders(user, extra: dict = None, boxed: bool = True) -> dict:
@@ -1601,7 +1601,7 @@ async def moderate_group_message(update: Update, context: ContextTypes.DEFAULT_T
     if not settings.get("bot_enabled", False):
         return
 
-    # ---------- 🔐 DIGIANTI SMART LOCK ENGINE 2.0 ----------
+    # ---------- 🔐 XERON SMART LOCK ENGINE 2.0 ----------
     # موتور مرکزی قفل: لینک هوشمند، عکس/ویدیو/فایل/صدا/ویس/گیف/استیکر (کامل)،
     # فوروارد (عادی + کانال)، مخاطب، موقعیت، منشن/تگ، هشتگ، نظرسنجی/بازی، متن/پیام
     # طولانی، اینلاین، ربات دیگر، بستن گروه، محافظت عضو تازه‌وارد، Exception/Whitelist،
@@ -1610,7 +1610,7 @@ async def moderate_group_message(update: Update, context: ContextTypes.DEFAULT_T
     if await lock_engine.process_message(update, context):
         raise ApplicationHandlerStop
 
-    # ---------- 🛡️ DIGIANTI SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0 ----------
+    # ---------- 🛡️ XERON SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0 ----------
     # Spam Profile per کاربر، Flood هر نوع محتوا، Duplicate Spam، لینک/تبلیغ/منشن/
     # هشتگ/ایموجی هوشمند، محافظت عضو جدید، Escalation، و Reuse دقیق از
     # antispam_words/anticaps/antiflood_text قبلی (بدون Duplicate). جزئیات کامل
@@ -2331,11 +2331,17 @@ def _xp_range_for_kind(chat_id: int, kind: str) -> tuple[int, int]:
 
 def _apply_owner_xp_multiplier(chat_id: int, uid: int, amount: int) -> int:
     """مالک ربات (config.OWNER_IDS) روی XP نهایی (بعد از بوستِ فروشگاهی) این ضریب
-    رو می‌گیره - عدد ضریب از تنظیمات همین گروه میاد، پیش‌فرضش از config."""
+    رو می‌گیره - عدد ضریب از تنظیمات همین گروه میاد، پیش‌فرضش از config.
+    مقدارِ نامعتبر/صفر/منفی هیچ‌وقت XP مالک رو صفر نمی‌کنه (حداقل ضریب ۱)."""
     if not amount or not owner_panel.is_owner(uid):
         return amount
-    multiplier = _econ_settings[chat_id].get("owner_xp_multiplier", config.OWNER_XP_MULTIPLIER)
-    return round(amount * multiplier)
+    raw = _econ_settings[chat_id].get("owner_xp_multiplier", config.OWNER_XP_MULTIPLIER)
+    try:
+        multiplier = float(raw)
+    except (TypeError, ValueError):
+        multiplier = float(config.OWNER_XP_MULTIPLIER)
+    multiplier = max(1.0, multiplier)
+    return max(1, round(amount * multiplier))
 
 
 def _terminator_avoid_repeat(profile: dict, candidates: list) -> str:
@@ -2632,7 +2638,7 @@ _weekday_activity = defaultdict(lambda: defaultdict(int))
 
 WEEKDAY_NAMES_FA = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
 
-# ---------- 📊 DIGIANTI SMART ACTIVITY SYSTEM (روی آمار/XP بالا ساخته شده، جایگزینش نمی‌کنه) ----------
+# ---------- 📊 XERON SMART ACTIVITY SYSTEM (روی آمار/XP بالا ساخته شده، جایگزینش نمی‌کنه) ----------
 # آمار روزانه‌ی هر کاربر - پایه‌ی لیدربرد بازه‌ای/Streak/روند فعالیت:
 # chat_id -> user_id -> "YYYY-MM-DD" -> {"messages": int, "score": int}
 _daily_activity = defaultdict(lambda: defaultdict(dict))
@@ -3020,7 +3026,8 @@ async def track_chat_and_stats(update: Update, context: ContextTypes.DEFAULT_TYP
     if (xp_on or econ_on) and not user.is_bot:
         last = _last_xp_time[chat.id].get(user.id, 0)
         now = time.time()
-        if now - last >= config.XP_MESSAGE_COOLDOWN_SECONDS:
+        _xp_cd = getattr(config, "XP_MESSAGE_COOLDOWN_SECONDS", 0) or 0
+        if _xp_cd <= 0 or now - last >= _xp_cd:  # کول‌داون صفر = هر پیام فوراً XP می‌گیره
             _last_xp_time[chat.id][user.id] = now
             es = _econ_settings[chat.id]
             if xp_on:
@@ -3144,51 +3151,60 @@ async def resetlqab_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await save_state()
 
 
-def _topxp_text(chat_id: int, requester_id: int | None = None) -> str:
-    """متن کامل کارتِ برترین‌های XP گروه - لوکس و پرجزئیات، هماهنگ با سبک کارت‌های
-    پروفایل و فعالیت (باکس عنوان، لقب خودکار هر Level، نوار پیشرفت تا Level بعدی،
-    و رتبه‌ی خودِ کاربر اگه توی لیست اصلی نبود). منطقِ رتبه‌بندی (XP نزولی، سقفِ
-    config.TOP_XP_COUNT) دقیقاً همون قبلیه - فقط نمایشش کامل‌تر شده، ترتیب دست‌نخورده.
-    هم ‎/topxp و هم دکمه‌ی xp:top از همین یه تابع استفاده می‌کنن تا دوجا تکرار نشه."""
+def _topxp_text(chat_id: int, requester_id: int | None = None, total_members: int | None = None) -> str:
+    """متن کامل کارتِ برترین‌های XP گروه. برعکسِ نسخه‌ی قبلی، اینجا فقط Top 10 نیست -
+    هرکی XP داشته باشه (یعنی حداقل یه پیام داده) نشون داده می‌شه، نه فقط چندتای اول.
+    config.TOP_XP_COUNT هم دیگه «چندتا نشون بده» نیست، فقط یه سقفِ ایمنیه که پیام
+    از محدودیتِ طولِ تلگرام رد نشه (برای گروه‌های خیلی شلوغ). به همین خاطر هر نفر
+    یه خطِ فشرده می‌گیره (بدون نوار پیشرفت) تا جای بیشتری برای همه باز بشه؛ نوار
+    پیشرفتِ شخصی همچنان توی /profile هست.
+    هم ‎/topxp و هم دکمه‌ی xp:top از همین یه تابع استفاده می‌کنن تا دوجا تکرار نشه.
+    total_members (اختیاری): تعداد کل اعضای فعلیِ گروه (از API تلگرام) - اگه داده
+    بشه، کنارِ تعدادِ کسایی که واقعاً پیام دادن نشون داده می‌شه (مثلاً «۲۰ از ۵۰ عضو»)
+    تا معلوم باشه چندتا از کل اعضا فعالن و چندتا هنوز هیچ پیامی نداده‌ن."""
     # فقط کسایی که XP > 0 دارن حساب می‌شن - وگرنه کسی که فقط یه‌بار پروفایلش چک شده
     # (و همین باعث شده defaultdict یه ورودیِ ۰ براش بسازه) جزو «عضو توی رتبه‌بندی» حساب می‌شه.
-    ranking = sorted(((u, x) for u, x in _xp[chat_id].items() if x > 0), key=lambda kv: kv[1], reverse=True)
+    ranking = sorted(((u, x) for u, x in _xp[chat_id].items() if x > 0), key=lambda kv: (-kv[1], kv[0]))
     if not ranking:
         return "هنوز کسی XP نگرفته. مطمئن شو «سیستم XP، Level و پروفایل» توی ‎/menu روشنه."
 
-    top = ranking[: config.TOP_XP_COUNT]
-    top_ids = {uid for uid, _xp_val in top}
+    shown = ranking[: config.TOP_XP_COUNT]
+    shown_ids = {uid for uid, _xp_val in shown}
+    hidden_count = len(ranking) - len(shown)
     medals = ["🥇", "🥈", "🥉"]
 
     entry_lines = []
-    for i, (uid, xp) in enumerate(top):
+    for i, (uid, xp) in enumerate(shown):
         name = _user_display_names.get(uid, str(uid))
-        level, into_level, needed = _xp_progress(xp)
+        level, _into_level, _needed = _xp_progress(xp)
         title = _auto_title_for_level(level)
         prefix = medals[i] if i < 3 else f"{i + 1}."
-        frac = into_level / needed if needed else 0
-        entry_lines.append(f"{prefix} {name} — Lv.{level} ({title})")
-        entry_lines.append(
-            f"      ⭐ {xp:,} XP   {_activity_luxury_bar(frac, width=10)} {round(frac * 100)}%"
-        )
+        entry_lines.append(f"{prefix} {name} — Lv.{level} ({title}) | {xp:,} XP")
 
+    if total_members:
+        member_line = f"👥 {len(ranking):,} از {total_members:,} عضو تا حالا پیام دادن\n"
+    else:
+        member_line = f"👥 {len(ranking):,} عضو تا حالا پیام دادن\n"
     header_section = (
         "╔═══════════════════════════╗\n"
         "    🏆 𝐓𝐎𝐏 𝐗𝐏 — برترین‌ها 🏆\n"
         "╚═══════════════════════════╝\n\n"
-        f"👥 {len(ranking):,} عضو توی رتبه‌بندی\n"
+        + member_line
     )
 
     board_section = "\n" + "\n".join(entry_lines)
 
     footer_lines = []
-    if requester_id is not None and requester_id not in top_ids:
+    if hidden_count > 0:
+        footer_lines.append(f"… و {hidden_count:,} نفر دیگه (فقط {config.TOP_XP_COUNT} نفر اول جا می‌شه)")
+    if requester_id is not None and requester_id not in shown_ids:
         r_xp = _xp[chat_id].get(requester_id, 0)
         if r_xp > 0:
             requester_rank = next((i + 1 for i, (u, _x) in enumerate(ranking) if u == requester_id), None)
             r_level, _r_into, _r_needed = _xp_progress(r_xp)
             footer_lines.append(f"⚡ رتبه‌ی تو: #{requester_rank} — Lv.{r_level} | {r_xp:,} XP")
     footer_lines.append("📌 جزئیات کامل: ‎/rank یا ‎/activity")
+    footer_lines.append(f"🕒 به‌روزرسانی: {_now_local().strftime('%H:%M:%S')}")
 
     footer_section = "\n\n" + "\n".join(footer_lines) + "\n\n    𓆩 𝐃𝐈𝐆𝐈𝐀𝐍𝐓𝐈 𓆪"
 
@@ -3201,7 +3217,10 @@ async def topxp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.effective_message.reply_text("این دستور فقط توی گروه کار می‌کنه.")
         return
     requester = update.effective_user
-    await update.effective_message.reply_text(_topxp_text(chat.id, requester.id if requester else None))
+    total_members = await _get_panel_member_count(context, chat.id)
+    await update.effective_message.reply_text(
+        _topxp_text(chat.id, requester.id if requester else None, total_members)
+    )
 
 
 def _resolve_activity_target(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3378,9 +3397,13 @@ ACTIVITY_PERIOD_LABELS = {"today": "امروز", "week": "این هفته", "mon
 ACTIVITY_METRIC_LABELS = {"messages": "پیام", "xp": "XP", "score": "امتیاز فعالیت"}
 
 
-def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int = None) -> str:
+def _leaderboard_text(
+    chat_id: int, period: str, metric: str, requester_id: int = None, total_members: int | None = None
+) -> str:
     """کارتِ لوکسِ Top Active - هماهنگ با سبکِ باکسِ ╔═╗ بقیه‌ی کارت‌های گروه
-    (XP / Profile / Activity) تا سراسر ربات یه زبانِ بصریِ یکدست داشته باشه."""
+    (XP / Profile / Activity) تا سراسر ربات یه زبانِ بصریِ یکدست داشته باشه.
+    total_members (اختیاری): تعداد کل اعضای فعلیِ گروه - اگه داده بشه، به‌صورت
+    «X از Y عضو فعالیت داشتن» نشون داده می‌شه تا سهمِ اعضای فعال از کل گروه معلوم باشه."""
     # _activity_leaderboard خودش روی limit می‌بُره (پیش‌فرض ACTIVITY_LEADERBOARD_SIZE)،
     # پس برای اینکه «👥 X نفر فعال» واقعاً کل جمعیتِ فعال باشه نه فقط اندازه‌ی Top،
     # یه‌بار با یه سقفِ خیلی بزرگ می‌گیریمش و خودمون روی نمایش می‌بُریم.
@@ -3391,13 +3414,17 @@ def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int 
 
     medals = ["🥇", "🥈", "🥉"]
     unit = ACTIVITY_METRIC_LABELS.get(metric, "")
+    if total_members:
+        member_line = f"👥 {len(full_ranking):,} از {total_members:,} عضو این بازه فعالیت داشتن"
+    else:
+        member_line = f"👥 {len(full_ranking):,} نفر فعال"
     lines = [
         "╔═══════════════════════════╗",
         "      🏆 𝐓𝐎𝐏 𝐀𝐂𝐓𝐈𝐕𝐄 🏆",
         "╚═══════════════════════════╝",
         "",
         f"📅 {ACTIVITY_PERIOD_LABELS[period]}  ·  📏 {unit}",
-        f"👥 {len(full_ranking):,} نفر فعال",
+        member_line,
         "",
     ]
     for i, (uid, val) in enumerate(ranking):
@@ -3416,7 +3443,7 @@ def _leaderboard_text(chat_id: int, period: str, metric: str, requester_id: int 
     return "\n".join(lines)
 
 
-def _streaks_leaderboard_text(chat_id: int) -> str:
+def _streaks_leaderboard_text(chat_id: int, total_members: int | None = None) -> str:
     """کارتِ لوکسِ استریک‌های فعال - همون سبکِ باکسِ یکدستِ بقیه‌ی لیدربردها."""
     full_ranking = sorted(_streaks[chat_id].items(), key=lambda kv: kv[1].get("current", 0), reverse=True)
     full_ranking = [(uid, s) for uid, s in full_ranking if s.get("current", 0) > 0]
@@ -3424,12 +3451,16 @@ def _streaks_leaderboard_text(chat_id: int) -> str:
         return "هنوز هیچکس Streak فعالی نداره."
     ranking = full_ranking[: config.ACTIVITY_LEADERBOARD_SIZE]
     medals = ["🥇", "🥈", "🥉"]
+    if total_members:
+        member_line = f"👥 {len(full_ranking):,} از {total_members:,} عضو استریک فعال دارن"
+    else:
+        member_line = f"👥 {len(full_ranking):,} نفر استریک فعال دارن"
     lines = [
         "╔═══════════════════════════╗",
         "        🔥 𝐒𝐓𝐑𝐄𝐀𝐊𝐒 🔥",
         "╚═══════════════════════════╝",
         "",
-        f"👥 {len(full_ranking):,} نفر استریک فعال دارن",
+        member_line,
         "",
     ]
     for i, (uid, s) in enumerate(ranking):
@@ -3467,7 +3498,8 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     if period != "alltime" and metric == "xp":
         metric = "messages"  # XP تجمعیه، برای امروز/هفته/ماه معنی نداره - پیش‌فرض رو می‌ذاریم پیام
 
-    text = _leaderboard_text(chat.id, period, metric, update.effective_user.id)
+    total_members = await _get_panel_member_count(context, chat.id)
+    text = _leaderboard_text(chat.id, period, metric, update.effective_user.id, total_members)
     await update.effective_message.reply_text(text)
 
 
@@ -4033,8 +4065,9 @@ async def seteco_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not raw.isdigit():
         await update.effective_message.reply_text("مقدار باید یه عدد صحیح (≥۰) باشه.")
         return
-    es[key] = int(raw)
-    await update.effective_message.reply_text(f"✅ {key} برای این گروه روی {raw} تنظیم شد.")
+    value = max(_ECON_FLOOR[key], min(_ECON_CEIL[key], int(raw)))  # همون محدوده‌ی پنل
+    es[key] = value
+    await update.effective_message.reply_text(f"✅ {key} برای این گروه روی {value} تنظیم شد.")
     await save_state()
 
 
@@ -4345,12 +4378,16 @@ async def group_stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     counts = _message_counts[chat.id]
     total_messages = sum(counts.values())
-    total_members = len(counts)
+    participants = len(counts)  # تعداد کسایی که حداقل یه پیام دادن (نه الزاماً کل اعضای فعلی گروه)
+    real_total = await _get_panel_member_count(context, chat.id)
 
     lines = [
         "📈 آمار کلی گروه:",
         f"• تعداد کل پیام‌های ثبت‌شده: {total_messages}",
-        f"• تعداد اعضای فعال (حداقل یه پیام): {total_members}",
+        (
+            f"• تعداد اعضای فعال (حداقل یه پیام): {participants} از {real_total} عضو گروه"
+            if real_total else f"• تعداد اعضای فعال (حداقل یه پیام): {participants}"
+        ),
     ]
 
     hours = _hour_activity[chat.id]
@@ -7216,7 +7253,7 @@ async def _menu_header_text(context: ContextTypes.DEFAULT_TYPE, chat_id: int) ->
     members = await _get_panel_member_count(context, chat_id)
     security = _security_score(chat_id)
     return (
-        "╭━━━〔 🤖 DIGIANTI 〕━━━╮\n"
+        "╭━━━〔 🤖 XERON 〕━━━╮\n"
         "┃  GROUP CONTROL CENTER\n"
         f"┃  گروه: {title}\n"
         "┃\n"
@@ -7307,7 +7344,7 @@ def _group_status_text(chat_id: int) -> str:
 
 def _group_picker_text() -> str:
     return (
-        "╭━━〔 🤖 DIGIANTI 〕━━╮\n"
+        "╭━━〔 🤖 XERON 〕━━╮\n"
         "┃  GROUP CONTROL CENTER\n"
         "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
         "🏠 کدوم گروه رو می‌خوای مدیریت کنی؟"
@@ -7594,7 +7631,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
             # 🐛 دکمه‌های ➖/➕ پنل ویژه‌ی اقتصاد حذف شدن؛ حالا به‌جاشون همینجا با عدد
             # فعلی و راهنما، یه پیام می‌پرسه عدد دلخواه چیه (بدون نیاز به کلیک پشت کلیک).
             key = action.split(":", 1)[1]
-            if key in _ECON_KEY_ORDER:
+            if key in _ECON_ALL_KEYS:
                 label = _ECON_LABELS[key]
                 current = _econ_settings[chat_id][key]
                 prompt = (
@@ -7750,9 +7787,11 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         if action == "me":
             text = _activity_card_text(chat_id, user.id, user.first_name or user.username or str(user.id))
         elif action == "leaderboard":
-            text = _leaderboard_text(chat_id, "alltime", "xp", user.id)
+            total_members = await _get_panel_member_count(context, chat_id)
+            text = _leaderboard_text(chat_id, "alltime", "xp", user.id, total_members)
         elif action == "streaks":
-            text = _streaks_leaderboard_text(chat_id)
+            total_members = await _get_panel_member_count(context, chat_id)
+            text = _streaks_leaderboard_text(chat_id, total_members)
         elif action == "achievements":
             text = _achievements_text(chat_id, user.id, user.first_name or user.username or str(user.id))
         else:
@@ -7791,13 +7830,22 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     if query.data == "xp:profile":
         await query.answer()
         text = profile_engine.build_profile_card(chat_id, user.id, user)
-        await query.edit_message_text(text, reply_markup=_build_help_markup())
+        try:
+            await query.edit_message_text(text, reply_markup=_build_help_markup())
+        except Exception as e:
+            if "not modified" not in str(e).lower():
+                raise
         return
 
     if query.data == "xp:top":
         await query.answer()
-        text = _topxp_text(chat_id, user.id)
-        await query.edit_message_text(text, reply_markup=_build_help_markup())
+        total_members = await _get_panel_member_count(context, chat_id)
+        text = _topxp_text(chat_id, user.id, total_members)
+        try:
+            await query.edit_message_text(text, reply_markup=_build_help_markup())
+        except Exception as e:
+            if "not modified" not in str(e).lower():
+                raise
         return
 
     if query.data == "econ:top":
@@ -7809,13 +7857,18 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         if not top:
             text = "هنوز هیچکس سکه‌ای نداره."
         else:
+            total_members = await _get_panel_member_count(context, chat_id)
+            member_line = (
+                f"👥 {len(ranking):,} از {total_members:,} عضو سکه دارن"
+                if total_members else f"👥 {len(ranking):,} نفر سکه دارن"
+            )
             medals = ["🥇", "🥈", "🥉"]
             lines = [
                 "╔═══════════════════════════╗",
                 "    💰 𝐓𝐎𝐏 𝐖𝐀𝐋𝐋𝐄𝐓 💰",
                 "╚═══════════════════════════╝",
                 "",
-                f"👥 {len(ranking):,} نفر سکه دارن",
+                member_line,
                 "",
             ]
             for i, (uid, bal) in enumerate(top):
@@ -8483,7 +8536,7 @@ async def backup_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     stamp = _now_local().strftime("%Y%m%d_%H%M%S")
-    buf.name = f"digianti_backup_{stamp}.zip"
+    buf.name = f"XERON_backup_{stamp}.zip"
     await update.effective_message.reply_document(
         document=buf,
         filename=buf.name,
@@ -9131,14 +9184,14 @@ def main():
     app.add_handler(CommandHandler("setwarnlimit", setwarnlimit_command))
     app.add_handler(CommandHandler("setmutetime", setmutetime_command))
 
-    # ---------- 🛡️ DIGIANTI PROFESSIONAL MODERATION ENGINE ----------
+    # ---------- 🛡️ XERON PROFESSIONAL MODERATION ENGINE ----------
     app.add_handler(CommandHandler("modhistory", modhistory_command))
     app.add_handler(CommandHandler("modstats", modstats_command))
     app.add_handler(CommandHandler("mutes", mutes_command))
     app.add_handler(CommandHandler("bans", bans_command))
     app.add_handler(CommandHandler("setmodconfig", setmodconfig_command))
 
-    # ---------- 🔐 DIGIANTI SMART LOCK ENGINE 2.0 ----------
+    # ---------- 🔐 XERON SMART LOCK ENGINE 2.0 ----------
     app.add_handler(CommandHandler("lock", lock_engine.lock_command))
     app.add_handler(CommandHandler("unlock", lock_engine.unlock_command))
     app.add_handler(CommandHandler("locks", lock_engine.locks_command))
@@ -9150,7 +9203,7 @@ def main():
     app.add_handler(CommandHandler("lockcheck", lock_engine.lockcheck_command))
     app.add_handler(CallbackQueryHandler(lock_engine.panel_callback_handler, pattern=r"^lockpanel:"))
 
-    # ---------- 🛡️ DIGIANTI SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0 ----------
+    # ---------- 🛡️ XERON SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0 ----------
     app.add_handler(CommandHandler("antispam", spam_engine.antispam_command))
     app.add_handler(CommandHandler("antibot", spam_engine.antibot_command))
     app.add_handler(CommandHandler("captcha", spam_engine.captcha_command))

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI ECONOMY SUPPLY & DEMAND ENGINE — فاز ۲ (V18 Living Economy)
+XERON ECONOMY SUPPLY & DEMAND ENGINE — فاز ۲ (V18 Living Economy)
 =====================================================================
 بخش «عرضه و تقاضا»ی درخواستِ V18: یه موتورِ قیمت‌گذاریِ پویا برای کالاهای
 پایه (COMMODITIES توی config.py) که قیمتِ هر کالا را واقعاً بر اساسِ رفتارِ

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI ECONOMY STOCK EXCHANGE — فاز ۳ (V18 Living Economy: بازار سرمایه)
+XERON ECONOMY STOCK EXCHANGE — فاز ۳ (V18 Living Economy: بازار سرمایه)
 =====================================================================
 بخشِ «بازار سرمایه و بورسِ پیشرفته»ی نقشه‌ی V18 (سهامِ شرکت‌های مجازی).
 برخلافِ economy_market.py (دارایی‌های انتزاعی مثلِ BTC/GOLD با Random Walk)،

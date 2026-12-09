@@ -405,7 +405,7 @@ def _category_back_row() -> list:
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _hub_text(chat_id: int, uid: int) -> str:
-    """فاز ۱۴ V18 — صفحه‌ی اصلیِ پنل، طبقِ بخشِ۱۵ («DIGNANTI ECONOMY CONTROL
+    """فاز ۱۴ V18 — صفحه‌ی اصلیِ پنل، طبقِ بخشِ۱۵ («XERON ECONOMY CONTROL
     CENTER») حالا خودش داشبوردِ کاملِ شخصیه، نه فقط دو تا عدد."""
     try:
         dashboard_lines = _personal_dashboard_lines(chat_id, uid)
@@ -422,7 +422,7 @@ def _hub_text(chat_id: int, uid: int) -> str:
     body = "\n".join(dashboard_lines)
     return (
         "╭━━━━━━━━━━━━━━━━━━━━╮\n"
-        "   🏛 DIGNANTI ECONOMY CONTROL CENTER\n"
+        "   🏛 XERON ECONOMY CONTROL CENTER\n"
         "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
         f"{body}\n\n"
         f"{_net_worth_line(total)}\n\n"

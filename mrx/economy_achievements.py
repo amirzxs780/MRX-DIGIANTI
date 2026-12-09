@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY ACHIEVEMENTS + TITLES — فاز ۸ (Module 19 + Module 21)
+XERON ECONOMY ACHIEVEMENTS + TITLES — فاز ۸ (Module 19 + Module 21)
 ===========================================================================
 هیچ سیستم Achievement جدیدی نمی‌سازه — از همون موتور فعلی profile_engine
 (که `bot._achievements[chat_id][uid]` رو مدیریت می‌کنه) استفاده می‌کنه، دقیقاً

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI PROFILE ENGINE 1.0
+XERON PROFILE ENGINE 1.0
 ============================
 فاز ۱ ارتقای Profile / XP / Level / Nickname (طبق درخواست کاربر).
 
@@ -527,6 +527,7 @@ def grant_rewards_for_unlocked(chat_id: int, uid: int, unlocked_keys: list) -> t
         coin_gain = int(r.get("coins", 0) or 0)
         if xp_gain:
             host._xp[chat_id][uid] += xp_gain
+            record_xp_gain(chat_id, uid, xp_gain, reason=f"achievement:{key}")
             total_xp += xp_gain
         if coin_gain:
             try:
@@ -1025,7 +1026,7 @@ def _membership_duration_fa(join_ts) -> str:
 
 
 def build_profile_card(chat_id: int, viewer_id: int, target_user) -> str:
-    """کارت پروفایل حرفه‌ای فاز ۱ - با سبک فعلی DIGIANTI (همون قاب‌ها/فونت که بقیه‌ی
+    """کارت پروفایل حرفه‌ای فاز ۱ - با سبک فعلی XERON (همون قاب‌ها/فونت که بقیه‌ی
     کارت‌های bot.py مثل /activity استفاده می‌کنن)."""
     host = _host()
     uid = target_user.id

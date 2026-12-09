@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI ECONOMY DISTRICT — فاز ۴ (City System / منطقه‌های شهر)
+XERON ECONOMY DISTRICT — فاز ۴ (City System / منطقه‌های شهر)
 ==================================================================
 هر کاربر توی یکی از منطقه‌های شهرِ مشترک زندگی می‌کنه (poor -> regular ->
 downtown -> luxury -> vip). منطقه روی قیمت ملک/کسب‌وکار/جرم/هزینه‌ی خدمات و

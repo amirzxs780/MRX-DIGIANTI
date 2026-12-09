@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY SECURITY / INSURANCE — فاز ۴ (Module 7)
+XERON ECONOMY SECURITY / INSURANCE — فاز ۴ (Module 7)
 =============================================================
 این ماژول فقط یه چیز رو مدیریت می‌کنه: بیمه‌ی کاربر (Tier + انقضا).
 هیچ پول مستقیمی جز هزینه‌ی خرید (که از economy_core.remove_coins می‌گیره)
@@ -94,7 +94,7 @@ async def insurance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     uid = update.effective_user.id
     active = get_active_tier(chat.id, uid)
-    lines = ["🛡️ بیمه‌ی DIGIANTI", ""]
+    lines = ["🛡️ بیمه‌ی XERON", ""]
     if active:
         info = TIERS[active]
         rec = _insurance[chat.id][uid]

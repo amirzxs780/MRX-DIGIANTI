@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY ADMIN + MODULE TOGGLES + MENU — فاز ۱۰ (Module 30 + 31 + 32)
+XERON ECONOMY ADMIN + MODULE TOGGLES + MENU — فاز ۱۰ (Module 30 + 31 + 32)
 =================================================================================
 با Permission فعلی پروژه (manage_economy) هماهنگه — هیچ Permission جدیدی
 نساخته شده. برای Give/Remove Coins، Give/Remove Item، Set Balance، Force

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY UNDERGROUND — فاز ۷ (Module 16)
+XERON ECONOMY UNDERGROUND — فاز ۷ (Module 16)
 =====================================================
 یه Roleplay World کاملاً فانتزیه: «دارک وب»/«جاسوسی»/«هک» فقط سه تم متفاوت
 از یه مکانیک Risk/Reward هستن (مثل Theft در فاز ۴)، در برابر NPCهای خیالی.

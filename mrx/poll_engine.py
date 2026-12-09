@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI POLL ENGINE 1.0
+XERON POLL ENGINE 1.0
 =========================
 فاز ۳ ارتقای Poll (طبق درخواست کاربر): Timer خودکار، Anonymous/Public،
 Multiple/Single Choice، Reward، Anti-Abuse، History، و کنترل‌های ادمین.

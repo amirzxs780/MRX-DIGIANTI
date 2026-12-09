@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY BLACK MARKET — فاز ۷ (Module 15)
+XERON ECONOMY BLACK MARKET — فاز ۷ (Module 15)
 ======================================================
 یه موجودی محدود و چرخشیه (Lazy Tick مثل Market فاز ۳) از آیتم‌های کمیاب
 (از همون ITEM_CATALOG فاز ۷/Module 17، rarity بالا). خرید از اینجا مستقیماً

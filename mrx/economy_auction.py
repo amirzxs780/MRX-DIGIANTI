@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGNANTI ECONOMY AUCTION — فاز ۳ (V18 Living Economy: مزایده و حراج اقتصادی)
+XERON ECONOMY AUCTION — فاز ۳ (V18 Living Economy: مزایده و حراج اقتصادی)
 =====================================================================
 بخشِ «مزایده و حراجِ اقتصادی»ی نقشه‌ی V18. سه نوع دارایی پشتیبانی می‌شه:
 ملک (economy_property)، خودرو (economy_vehicle)، کسب‌وکار (economy_business).

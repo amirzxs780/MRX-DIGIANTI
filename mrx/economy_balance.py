@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI BALANCE ENGINE — فاز ۹ (Module 26)
+XERON BALANCE ENGINE — فاز ۹ (Module 26)
 ================================================
 هیچ State جدیدی نمی‌سازه — economy_core.py از فاز ۹ به بعد خودش هر
 تراکنش رو به تفکیک kind توی _source_totals/_sink_totals جمع می‌زنه (چون

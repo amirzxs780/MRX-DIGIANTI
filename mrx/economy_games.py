@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY MINI GAMES — فاز ۶ (Module 14)
+XERON ECONOMY MINI GAMES — فاز ۶ (Module 14)
 ====================================================
 سه بازی سریع (تاس/شیرخط/حدس) با کول‌داون و سقف روزانه‌ی مشترک (Anti-Abuse)،
 و یه بازی واقعاً Multiplayer (اکس‌او): «اکس او [مبلغ]» روی پیام حریف ریپلای
@@ -530,7 +530,7 @@ async def game_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     total = s["wins"] + s["losses"]
     rate = (s["wins"] / total * 100) if total else 0
     lines = [
-        "🎮 بازی‌های DIGIANTI",
+        "🎮 بازی‌های XERON",
         "",
         "🎲 «تاس [مبلغ]» — تاس در برابر خانه",
         "🪙 «شیر یا خط [مبلغ] [شیر|خط]»",

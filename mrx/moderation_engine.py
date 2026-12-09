@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-🛡️ DIGIANTI — Professional Moderation & Punishment Engine
+🛡️ XERON — Professional Moderation & Punishment Engine
 ════════════════════════════════════════════════════════════════════════════
 موتور مرکزی مدیریت (Warn / Mute / Ban / Risk / History / Log) که با:
   • دستورات دستی ادمین (bot.py)

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY CORE — فاز ۱
+XERON ECONOMY CORE — فاز ۱
 ==============================
-این ماژول «مرکز پول» کل DIGIANTI Economy هست. طبق درخواست معماری:
+این ماژول «مرکز پول» کل XERON Economy هست. طبق درخواست معماری:
 
     هیچ Module جدیدی نباید مستقیماً wallet[user] += / -= انجام بده؛
     همه باید از Economy Core عبور کنن.

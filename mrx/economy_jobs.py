@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY JOBS & INCOME — فاز ۲ (Module 1: درآمد + Module 2: Job System)
+XERON ECONOMY JOBS & INCOME — فاز ۲ (Module 1: درآمد + Module 2: Job System)
 =================================================================================
 این فاز اولین Moduleِ «بازی»ایه که روی economy_core.py (فاز ۱) سوار می‌شه:
 هر تغییر پولی (کار کردن، حقوق) دقیقاً از economy_core.add_coins عبور می‌کنه،
@@ -221,7 +221,7 @@ async def jobs_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     uid = update.effective_user.id
     current = current_job_key(chat.id, uid)
-    lines = ["💼 مشاغل DIGIANTI", ""]
+    lines = ["💼 مشاغل XERON", ""]
     for tier in TIER_ORDER:
         jobs_in_tier = [(k, v) for k, v in JOBS.items() if v["tier"] == tier]
         if not jobs_in_tier:

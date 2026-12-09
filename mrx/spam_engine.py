@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0
+XERON SMART ANTI-SPAM & ANTI-BOT ENGINE 3.0
 ================================================
-موتور مرکزی ضد اسپم / ضد ربات / کپچا / ضد رید DIGIANTI.
+موتور مرکزی ضد اسپم / ضد ربات / کپچا / ضد رید XERON.
 
 معماری دقیقاً هم‌خانواده‌ی lock_engine.py (نسخه‌ی ۲.۰):
   - state این موتور توی فایل JSON مستقل خودش (spam_engine_state.json) نگه داشته

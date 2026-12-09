@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY BANK — فاز ۳ (Module 4)
+XERON ECONOMY BANK — فاز ۳ (Module 4)
 ===========================================
 لایه‌ی UI/منطق بانک، روی توابع فاز ۱ (economy_core.deposit/withdraw/
 add_bank_coins/remove_bank_coins) سوار می‌شه. این فایل هرگز مستقیم موجودی
@@ -303,7 +303,7 @@ async def bank_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         "╭━━━━━━━━━━━━━━━━━━━━╮",
-        "🏦 بانک DIGIANTI",
+        "🏦 بانک XERON",
         "╰━━━━━━━━━━━━━━━━━━━━╯",
         "",
         f"💰 کیف پول: {wallet} {config.CURRENCY_NAME}",

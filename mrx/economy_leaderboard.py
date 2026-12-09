@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY LEADERBOARDS — فاز ۸ (Module 23)
+XERON ECONOMY LEADERBOARDS — فاز ۸ (Module 23)
 ======================================================
 هیچ State جدیدی نگه نمی‌داره — مستقیم از دیکشنری‌های per-user موجود توی
 بقیه‌ی ماژول‌های Economy می‌خونه و لحظه‌ای Rank می‌سازه. برای گروه‌های خیلی
@@ -130,12 +130,17 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         prefix = medals[i] if i < 3 else f"{i + 1}."
         board_lines.append(f"{prefix} {name} — {value:,.0f}{unit_part}")
 
+    total_members = await host._get_panel_member_count(context, chat.id)
+    member_line = (
+        f"👥 {len(ranking):,} از {total_members:,} عضو واجد شرایط\n"
+        if total_members else f"👥 {len(ranking):,} نفر واجد شرایط\n"
+    )
     header_section = (
         "╔═══════════════════════════╗\n"
         "      🏆 𝐓𝐎𝐏 𝐄𝐂𝐎𝐍𝐎𝐌𝐘 🏆\n"
         "╚═══════════════════════════╝\n\n"
         f"{label}\n"
-        f"👥 {len(ranking):,} نفر واجد شرایط\n"
+        + member_line
     )
     board_section = "\n" + ("\n".join(board_lines) if board_lines else "هنوز کسی توی این رده‌بندی نیست.")
 

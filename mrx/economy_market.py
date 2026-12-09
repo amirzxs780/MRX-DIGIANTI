@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY MARKET & TRADING — فاز ۳ (Module 5 + Module 6)
+XERON ECONOMY MARKET & TRADING — فاز ۳ (Module 5 + Module 6)
 ===================================================================
 یه بازار داخلی کاملاً مجازیه (BTC/ETH/GOLD/OIL/TECH/ENERGY/DIAMOND — هیچ‌کدوم
 واقعی نیستن، فقط عدد داخل بازی‌ان). هر گروه (chat_id) قیمت‌های مستقل خودشو
@@ -201,7 +201,7 @@ async def market_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     _ensure_ticked(chat.id)
-    lines = ["📈 بازار DIGIANTI", ""]
+    lines = ["📈 بازار XERON", ""]
     event = _active_event[chat.id]
     if event:
         ev = config.MARKET_EVENTS[event["key"]]

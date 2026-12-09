@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY PROPERTY — فاز ۵ (Module 11) + ارتقای فاز ۵ (Rent/Transfer/History)
+XERON ECONOMY PROPERTY — فاز ۵ (Module 11) + ارتقای فاز ۵ (Rent/Transfer/History)
 ========================================================================================
 برخلاف City (یه شهر واحد per کاربر)، Property چندتا دارایی مجزا و قابل‌شمارشه:
 هر ملک یه id جدا داره، جدا خرید/فروش/ارتقا می‌شه. درآمد هر ملک هم مثل City

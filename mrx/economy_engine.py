@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY ENGINE 1.0
+XERON ECONOMY ENGINE 1.0
 ============================
 فاز ۲ ارتقای Economy (طبق درخواست کاربر): Transaction History، Transfer Limits،
 Daily Streak Bonus، Inventory با آیتم‌های زمان‌دار (Boost/VIP) با Equip/Expire

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY INVENTORY 2.0 — فاز ۷ (Module 17)
+XERON ECONOMY INVENTORY 2.0 — فاز ۷ (Module 17)
 =======================================================
 سیستم Badge/Timed-Item فعلی (economy_engine.py) دست‌نخورده می‌مونه؛ این فایل
 فقط یه لایه‌ی جدید برای آیتم‌های «قابل‌جمع‌شدن» (Consumable/Pet Item/

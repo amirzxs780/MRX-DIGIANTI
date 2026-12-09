@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI PURGE ENGINE 2.0
+XERON PURGE ENGINE 2.0
 ==========================
-موتور مرکزی پاکسازی پیام‌های گروه DIGIANTI.
+موتور مرکزی پاکسازی پیام‌های گروه XERON.
 
 معماری (هم‌خانواده‌ی spam_engine.py / lock_engine.py / moderation_engine.py):
   - state این موتور (فقط آمار عملیات پاکسازی) توی فایل JSON مستقل خودش

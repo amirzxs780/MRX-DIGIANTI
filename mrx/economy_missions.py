@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ECONOMY MISSIONS — فاز ۲ (Module 3)
+XERON ECONOMY MISSIONS — فاز ۲ (Module 3)
 ==============================================
 موتور Mission کاملاً جنریکه: هیچ منطق خاص Job/Market/Pet/... توش نیست.
 هر ماژول (فعلی یا آینده) فقط بعد از یه اکشن مربوطه این رو صدا می‌زنه:

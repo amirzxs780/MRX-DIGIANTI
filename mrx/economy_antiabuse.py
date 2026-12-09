@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-DIGIANTI ANTI-ABUSE — فاز ۹ (Module 27)
+XERON ANTI-ABUSE — فاز ۹ (Module 27)
 =============================================
 توجه: بیشترِ Anti-Abuse این پروژه از فاز ۱ به بعد همین الان هم وجود داره —
 هر Module (Jobs/Trading/Theft/Games/Pet/Underground/...) خودش Cooldown و
